@@ -5,6 +5,7 @@ import {
   RegisterUseCase,
   UpdateMeUseCase,
   VerifyTokenUseCase,
+  ZaloSignInUseCase,
 } from "./modules/identity/identity.usecases";
 import { GetMyBillingUseCase, CloseMyPeriodUseCase, GetMyInvoiceUseCase, GetMyLeaseUseCase, ListMyAgreementTemplatesUseCase, AddMyAgreementUseCase, RemoveMyAgreementUseCase, SetMyAgreementValuesUseCase, ListMyLeaseInvoicesUseCase, ListMyLeasesUseCase } from "./modules/lease/lease.usecases";
 import {
@@ -56,6 +57,10 @@ import { PrismaPlanRepository } from "./infrastructure/prisma/repositories/plan.
 import { PrismaBillingRepository } from "./infrastructure/prisma/repositories/billing.repository";
 import { DevAwareTokenVerifier, FirebaseTokenVerifier } from "./infrastructure/firebase/token-verifier";
 import { GetDraftFileUrlUseCase, UploadDraftImageUseCase, GetAdminLeaseFileUrlUseCase, GetLeaseFileUrlUseCase, GetPropertyFileUrlUseCase, AddLeaseDocumentsUseCase, UploadAdminLeaseFileUseCase, UploadLeaseFileUseCase, UploadPropertyImageUseCase } from "./modules/storage/storage.usecases";
+import { createZaloGateway } from "./infrastructure/zalo/gateway";
+import { PhotonGeocoder } from "./infrastructure/photon/geocoder";
+import { ResolveZaloLocationUseCase, SearchPlacesUseCase } from "./modules/location/location.usecases";
+import { SessionAwareTokenVerifier, SessionTokenIssuer } from "./infrastructure/zalo/session-token";
 import { createFileStorage } from "./infrastructure/supabase/storage";
 import { getPrisma } from "./infrastructure/prisma/client";
 import { PrismaAccessRepository } from "./infrastructure/prisma/repositories/access.repository";
@@ -76,7 +81,7 @@ import { PrismaPropertyRepository } from "./infrastructure/prisma/repositories/p
 function build() {
   const db = getPrisma();
   const storage = createFileStorage();
-  const verifier = new DevAwareTokenVerifier(new FirebaseTokenVerifier());
+  const verifier = new SessionAwareTokenVerifier(new DevAwareTokenVerifier(new FirebaseTokenVerifier()));
 
   const accounts = new PrismaAccountRepository(db);
   const properties = new PrismaPropertyRepository(db);
@@ -116,9 +121,12 @@ function build() {
     verifyToken: new VerifyTokenUseCase(verifier),
     authenticate: new AuthenticateUseCase(verifier, accounts),
     register: new RegisterUseCase(accounts, new BackfillInvitationNotificationsUseCase(notifications, notifier)),
+    zaloSignIn: new ZaloSignInUseCase(createZaloGateway(), accounts, new SessionTokenIssuer(), new BackfillInvitationNotificationsUseCase(notifications, notifier)),
     getMe: new GetMeUseCase(accounts),
     updateMe: new UpdateMeUseCase(accounts),
     // property: public
+    searchPlaces: new SearchPlacesUseCase(new PhotonGeocoder()),
+    resolveZaloLocation: new ResolveZaloLocationUseCase(createZaloGateway()),
     searchProperties: new SearchPropertiesUseCase(properties),
     searchReferenceAddresses: new SearchReferenceAddressesUseCase(referenceAddresses),
     createReferenceAddress: new CreateReferenceAddressUseCase(referenceAddresses),

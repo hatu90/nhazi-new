@@ -136,6 +136,7 @@ enum AuthProvider {
   facebook
   apple
   password
+  zalo
 
   @@map("auth_provider")
 }
@@ -310,6 +311,9 @@ model Property {
   propertyName       String                     @map("property_name")
   category           PropertyCategory           @map("category")
   street             String                     @map("street")
+  /// map pin; both set or both null
+  latitude           Float?                     @map("latitude")
+  longitude          Float?                     @map("longitude")
   headerImage        String?                    @map("header_image")
   images             String[]                   @default([]) @map("images")
   rules              String[]                   @default([]) @map("rules")
@@ -341,6 +345,7 @@ model Property {
   requests           Request[]                  @relation("Request_property")
   referenceAddresses PropertyReferenceAddress[] @relation("PropertyReferenceAddress_property")
 
+  @@index([latitude, longitude])
   @@map("properties")
 }
 

@@ -43,3 +43,6 @@ next-env.d.ts
 # prisma generated client
 /server/infrastructure/prisma/generated
 .env
+
+# copied from node_modules by `npm run map:worker`
+/public/maplibre/

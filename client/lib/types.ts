@@ -15,7 +15,9 @@ export type {
   IPropertySearchResponse,
   IProvince,
   IWard,
+  ICoordinates,
 } from "@/server/modules/property/property.schema";
+export type { IPlaceSearchResponse } from "@/server/modules/location/location.schema";
 export type { IReferenceAddressResponse, IPropertyReferenceAddressResponse, IReferenceAddressListResponse } from "@/server/modules/reference-address/reference-address.schema";
 export type { IBillingPeriodResponse, IBillingPeriodListResponse, IBillingPeriodDetailResponse } from "@/server/modules/billing/billing.schema";
 export type { IUnitResponse, IUnitListResponse } from "@/server/modules/unit/unit.schema";

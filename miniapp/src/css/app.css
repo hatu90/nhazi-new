@@ -1,0 +1,211 @@
+/* Layered on top of ZaUI (zaui.css): spacing, cards and chips the library doesn't ship. Colors reuse ZaUI's variables. */
+:root {
+  /* The bottom tabs are on every screen. */
+  --tabs-height: calc(48px + var(--zaui-safe-area-inset-bottom, 0px));
+  --c-primary: var(--zaui-light-color-primary, #006af5);
+  --c-bg: #f3f4f6;
+  --c-card: #ffffff;
+  --c-text: #141415;
+  --c-muted: #6b7280;
+  --c-line: #e8e9eb;
+  --c-success: #12803c;
+  --c-warning: #b45309;
+  --c-danger: #c62828;
+  --radius: 16px;
+  --shadow: 0 1px 3px rgba(20, 20, 21, 0.06), 0 4px 14px rgba(20, 20, 21, 0.05);
+}
+
+/* No min-height here: it would override ZaUI's 100vh on .zaui-page and leave short pages ending mid-screen. */
+.page-bg { background: var(--c-bg); }
+
+.hero {
+  background: linear-gradient(135deg, #006af5 0%, #3b8cff 100%);
+  color: #fff;
+  padding: 20px 16px 24px;
+  border-radius: 0 0 24px 24px;
+}
+.hero h1 { margin: 0 0 4px; font-size: 22px; font-weight: 700; }
+.hero p { margin: 0 0 14px; opacity: 0.9; font-size: 14px; }
+
+.section { padding: 16px 16px 0; }
+.section-title { margin: 0 0 10px; font-size: 16px; font-weight: 700; color: var(--c-text); }
+.section-row { display: flex; align-items: center; justify-content: space-between; }
+
+.card {
+  background: var(--c-card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.card + .card { margin-top: 12px; }
+.card-body { padding: 12px 14px; }
+/* Not a transform: a transformed card would become the containing block of the fixed sheets rendered inside it. */
+.card-tap:active { opacity: 0.92; }
+
+.title { margin: 0; font-size: 16px; font-weight: 700; color: var(--c-text); overflow-wrap: anywhere; }
+.sub { margin: 2px 0 0; font-size: 13px; color: var(--c-muted); }
+.line { margin: 6px 0 0; font-size: 14px; }
+.text { margin: 8px 0 4px; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.muted { color: var(--c-muted); font-size: 12px; }
+.error { color: var(--c-danger); }
+.row { display: flex; align-items: center; gap: 8px; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.grow { flex: 1; min-width: 0; }
+.end { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-primary); flex: none; }
+.card[data-read="true"] { opacity: 0.65; }
+.facts { margin: 0; }
+.facts + .facts { margin-top: 12px; }
+.facts .row-between { padding: 4px 0; font-size: 14px; }
+.facts dt { color: var(--c-muted); }
+.facts dd { margin: 0; text-align: right; }
+
+.profile { display: flex; align-items: center; gap: 14px; padding: 16px; background: var(--c-card); }
+.profile h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.bell { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--c-bg); color: var(--c-text); }
+.bell .badge { position: absolute; top: -4px; right: -4px; padding: 1px 6px; }
+.greeting { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--c-card); }
+.greeting h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.plain { flex: none; border: 0; background: none; padding: 0; }
+.link { display: block; margin: 0 0 0 auto; border: 0; background: none; padding: 8px 0; color: var(--c-primary); font-size: 14px; font-weight: 600; }
+.section-row .badge { margin-bottom: 10px; }
+
+.switch { display: flex; gap: 4px; margin: 12px 16px 0; padding: 4px; border-radius: 999px; background: #e4e6ea; }
+.switch button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; border: 0; border-radius: 999px; background: none; color: var(--c-muted); font-size: 14px; font-weight: 600; }
+.switch button[aria-selected="true"] { background: var(--c-card); color: var(--c-text); box-shadow: var(--shadow); }
+.switch .badge { padding: 1px 7px; }
+
+/* The one thing to read first on Home. */
+.hero-card { display: flex; flex-direction: column; gap: 8px; padding: 20px; border-radius: 20px; color: #fff; box-shadow: var(--shadow); }
+.hero-card[data-tone="primary"] { background: linear-gradient(135deg, #0057cc, #006af5); }
+.hero-card[data-tone="danger"] { background: linear-gradient(135deg, #a51d1d, #c62828); }
+.hero-card[data-tone="success"] { background: linear-gradient(135deg, #0e6a32, #12803c); }
+.hero-card[data-tone="neutral"] { background: var(--c-card); color: var(--c-text); }
+.hero-title { font-size: 18px; font-weight: 700; }
+.hero-label { font-size: 13px; line-height: 1.4; opacity: 0.92; overflow-wrap: anywhere; }
+.hero-amount { font-size: 32px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.hero-button { min-height: 44px; margin-top: 6px; border: 0; border-radius: 999px; background: #fff; color: var(--c-text); font-size: 15px; font-weight: 700; }
+.hero-card[data-tone="neutral"] .hero-button { background: var(--c-bg); }
+.hero-foot { margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.3); font-size: 13px; }
+
+.meter { height: 6px; border-radius: 999px; background: var(--c-line); overflow: hidden; }
+.meter span { display: block; height: 100%; border-radius: inherit; background: var(--c-primary); }
+.hero-card .meter { background: rgba(255, 255, 255, 0.3); }
+.hero-card .meter span { background: #fff; }
+
+.tasks .task + .task { border-top: 1px solid var(--c-line); }
+.task { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 12px; border: 0; background: none; color: var(--c-text); text-align: left; }
+.task:active, .lease-head:active, .lease-actions button:active { background: var(--c-bg); }
+.task > .zaui-icon { flex: none; color: var(--c-muted); }
+.task-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; font-weight: 700; }
+.task-icon[data-tone="info"] { background: #e6f0ff; color: #0050b3; }
+.task-icon[data-tone="success"] { background: #e3f6ea; color: var(--c-success); }
+.task-icon[data-tone="warning"] { background: #fdf0dd; color: var(--c-warning); }
+.task-icon[data-tone="danger"] { background: #fde7e7; color: var(--c-danger); }
+.task-title, .task-detail { display: block; overflow-wrap: anywhere; }
+.task-title { font-size: 14px; font-weight: 600; }
+.task-detail { margin-top: 2px; font-size: 12px; color: var(--c-muted); }
+.task-value { flex: none; font-size: 14px; }
+
+.lease-head { display: flex; flex-direction: column; width: 100%; padding: 14px; border: 0; background: none; color: var(--c-text); text-align: left; }
+.lease-rent { margin-top: 8px; }
+.lease-rent b { font-size: 20px; }
+.period { display: flex; flex-direction: column; gap: 6px; padding: 0 14px 14px; }
+.period .row-between b { flex: none; color: var(--c-text); }
+.lease-actions { display: flex; border-top: 1px solid var(--c-line); }
+.lease-actions button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border: 0; background: none; color: var(--c-primary); }
+.lease-actions span:last-child { font-size: 12px; color: var(--c-text); }
+.invite { border: 1px solid var(--c-primary); }
+
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.stats .card + .card { margin-top: 0; }
+.stat { border: 0; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; text-align: left; color: var(--c-text); }
+.stat b { font-size: 22px; }
+.stat span { font-size: 12px; color: var(--c-muted); }
+
+.pin-map { width: 100%; height: 240px; border-radius: 10px; overflow: hidden; background: #dfe3e8; }
+.photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.photos button { position: relative; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #dfe3e8; }
+.photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.photos span { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; background: rgba(20, 20, 21, 0.7); color: #fff; font-size: 12px; line-height: 22px; }
+label.chip { text-align: center; }
+
+.group-title { padding: 16px 16px 8px; font-size: 13px; font-weight: 600; color: var(--c-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.group { background: var(--c-card); }
+.group-gap { height: 12px; }
+.pad { padding: 0 16px; }
+
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
+.fields .field { justify-content: flex-start; }
+
+.textarea { height: auto; padding: 10px 12px; font-family: inherit; }
+
+.chip { flex: none; border: 1px solid var(--c-line); background: var(--c-card); color: var(--c-text); border-radius: 999px; padding: 8px 14px; font-size: 14px; line-height: 1.2; }
+.chip:disabled { opacity: 0.4; }
+.chip[data-active="true"] { background: var(--c-primary); border-color: var(--c-primary); color: #fff; font-weight: 600; }
+
+/* Search: filters on top, the results fill what is left above the bottom tabs, with controls floating over them. */
+.zaui-page.search-page { display: flex; flex-direction: column; height: 100vh; overflow: hidden; padding-bottom: var(--tabs-height); }
+.search-page > .section { padding-bottom: 12px; }
+.display { position: relative; flex: 1; min-height: 0; }
+.display-scroll { height: 100%; overflow-y: auto; }
+/* Room for the floating controls above the first card and below the last. */
+.display-scroll .section, .display-scroll > .center, .display-scroll > .empty { padding-top: 56px; }
+.display-scroll .section { padding-bottom: 96px; }
+
+.scroll-row { min-width: 0; }
+.scroll-row .wrap { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.scroll-row .wrap::-webkit-scrollbar { display: none; }
+
+.view-toggle { position: absolute; top: 8px; right: 12px; z-index: 3; display: flex; padding: 3px; border-radius: 999px; background: var(--c-card); box-shadow: 0 2px 10px rgba(20, 20, 21, 0.2); }
+.view-toggle button { display: flex; align-items: center; gap: 4px; border: 0; border-radius: 999px; background: transparent; color: var(--c-muted); padding: 6px 12px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.view-toggle button[data-active="true"] { background: var(--c-primary); color: #fff; }
+
+/* Sits above the map's attribution line. The row itself lets taps through to what is underneath. */
+.near { position: absolute; left: 12px; right: 12px; bottom: 60px; z-index: 3; display: flex; align-items: center; justify-content: flex-end; gap: 8px; pointer-events: none; }
+.near > * { pointer-events: auto; }
+.near-button { flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: var(--c-card); color: var(--c-primary); box-shadow: 0 2px 10px rgba(20, 20, 21, 0.25); }
+.near-button[aria-pressed="true"] { background: var(--c-primary); color: #fff; }
+
+.map-box { position: relative; height: 100%; }
+.map-canvas { width: 100%; height: 100%; }
+/* Above the "near me" row. */
+.map-card { position: absolute; left: 12px; right: 12px; bottom: 120px; z-index: 2; }
+.map-card .cover { aspect-ratio: 16 / 6; }
+.map-note { position: absolute; top: 56px; right: 12px; z-index: 2; padding: 4px 10px; border-radius: 999px; background: var(--c-card); box-shadow: var(--shadow); color: var(--c-muted); font-size: 12px; }
+
+.badge { display: inline-block; flex: none; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.badge[data-tone="info"] { background: #e6f0ff; color: #0050b3; }
+.badge[data-tone="success"] { background: #e3f6ea; color: var(--c-success); }
+.badge[data-tone="warning"] { background: #fdf0dd; color: var(--c-warning); }
+.badge[data-tone="danger"] { background: #fde7e7; color: var(--c-danger); }
+.badge[data-tone="neutral"] { background: #eceef1; color: var(--c-muted); }
+
+.bar { position: fixed; left: 0; right: 0; bottom: var(--tabs-height); z-index: 20; background: var(--c-card); border-top: 1px solid var(--c-line); padding: 12px 16px; }
+.empty { text-align: center; padding: 32px 16px; color: var(--c-muted); }
+.empty .ico { display: block; margin-bottom: 8px; }
+.center { display: flex; justify-content: center; padding: 16px 0; }
+
+.form, .sheet-body { display: flex; flex-direction: column; gap: 14px; }
+.sheet-body { padding: 4px 16px 24px; max-height: 75vh; overflow-y: auto; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field-label { font-size: 13px; font-weight: 600; }
+.input { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-card); color: var(--c-text); font-size: 16px; box-sizing: border-box; }
+.preview { background: var(--c-bg); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.preview .total { font-weight: 700; border-top: 1px solid var(--c-line); padding-top: 6px; }
+
+.cover { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+.gallery { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; }
+.gallery img { flex: 0 0 100%; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; scroll-snap-align: start; }
+.bullets { margin: 0; padding-left: 32px; font-size: 14px; }
+
+.sign-in { display: flex; flex-direction: column; gap: 12px; padding: 64px 24px; text-align: center; }
+.sign-in h1 { margin: 0; color: var(--c-primary); font-size: 32px; }
+.sign-in h2 { margin: 0; font-size: 18px; }
+
+/* ZaUI's Header is fixed and reserves no room, so every page starts below it. */
+.zaui-page { padding-top: calc(var(--zaui-safe-area-inset-top, 0px) + 44px); padding-bottom: calc(var(--tabs-height) + 36px); }
+/* Room for the action bar sitting above the tabs. */
+.zaui-page.with-bar { padding-bottom: calc(var(--tabs-height) + 96px); }

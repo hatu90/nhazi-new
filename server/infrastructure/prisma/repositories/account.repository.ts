@@ -1,13 +1,14 @@
 import type { IAccountRepository } from "@/server/modules/identity/identity.repository";
 import type {
   IAccountResponse,
+  ILinkZaloCommand,
   IMeResponse,
   IRegisterCommand,
   IUpdateMeCommand,
 } from "@/server/modules/identity/identity.schema";
 import type { AuthProvider } from "@/server/shared/auth";
 import type { PrismaClient } from "../client";
-import { ConflictError } from "@/server/shared/errors";
+import { ConflictError, ForbiddenError } from "@/server/shared/errors";
 import { isoDateTime, orConflict } from "../mappers";
 import { superAdminPhone } from "./access.repository";
 
@@ -40,7 +41,8 @@ export class PrismaAccountRepository implements IAccountRepository {
         this.db.$transaction(async (tx) => {
           const existing = await tx.account.findFirst({
             where: { phoneNumber: command.phoneNumber, deletedAt: null },
-            select: { id: true, _count: { select: { authIdentities: true } } },
+            // A Zalo login (mini app) does not stop the same verified phone from adding its web login.
+            select: { id: true, _count: { select: { authIdentities: { where: { provider: { not: "zalo" } } } } } },
           });
           if (existing) {
             // Placeholder created by a landlord (tenant added by phone): claimable only with a *verified* matching phone.
@@ -70,6 +72,26 @@ export class PrismaAccountRepository implements IAccountRepository {
           );
         }),
       "Phone number or login is already registered",
+      "ACCOUNT_EXISTS",
+    );
+  }
+
+  linkZaloByPhone({ zaloUserId, phoneNumber, displayName }: ILinkZaloCommand): Promise<{ accountId: string }> {
+    const identity = { provider: "zalo", providerUserId: zaloUserId } as const;
+    return orConflict(
+      () =>
+        this.db.$transaction(async (tx) => {
+          const existing = await tx.account.findFirst({ where: { phoneNumber, deletedAt: null }, select: { id: true, status: true } });
+          if (existing && existing.status !== "active") throw new ForbiddenError("Account is not active", "ACCOUNT_INACTIVE");
+          if (existing) {
+            await tx.authIdentity.create({ data: { ...identity, accountId: existing.id } });
+            return { accountId: existing.id };
+          }
+          const account = await tx.account.create({ data: { phoneNumber, displayName, authIdentities: { create: identity } }, select: { id: true } });
+          return { accountId: account.id };
+        }),
+      // Two sign-ins racing, or a Zalo id that belongs to a deleted account.
+      "This Zalo login is already linked",
       "ACCOUNT_EXISTS",
     );
   }

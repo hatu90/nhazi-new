@@ -796,6 +796,12 @@
     "dueMonth": "{n} đến hạn trong tháng"
   },
   "Property": {
+    "mapPin": "Vị trí trên bản đồ",
+    "useMyLocation": "Dùng vị trí của tôi",
+    "removePin": "Bỏ ghim",
+    "pinHelp": "Chọn vị trí để người thuê tìm được nhà khi tìm kiếm gần đây. Bấm vào bản đồ để đặt ghim.",
+    "addressNotFound": "Không tìm thấy địa chỉ. Hãy bấm vào bản đồ để đặt ghim.",
+    "noGeolocation": "Không lấy được vị trí của bạn.",
     "basics": "Thông tin chung",
     "category": "Loại hình",
     "address": "Địa chỉ",

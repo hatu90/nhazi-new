@@ -796,6 +796,12 @@
     "dueMonth": "{n} due this month"
   },
   "Property": {
+    "mapPin": "Map location",
+    "useMyLocation": "Use my location",
+    "removePin": "Remove pin",
+    "pinHelp": "Set a location so tenants can find this property in nearby searches. Click the map to drop the pin.",
+    "addressNotFound": "Address not found. Click the map to drop the pin.",
+    "noGeolocation": "Couldn't get your location.",
     "basics": "Basics",
     "category": "Category",
     "address": "Address",

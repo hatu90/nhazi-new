@@ -1,0 +1,13 @@
+{
+  "app": {
+    "title": "Handly",
+    "headerTitle": "Handly",
+    "headerColor": "#ffffff",
+    "textColor": "black",
+    "statusBar": "normal",
+    "leftButton": "back"
+  },
+  "listCSS": [],
+  "listSyncJS": [],
+  "listAsyncJS": []
+}

@@ -1,0 +1,8 @@
+node_modules
+dist
+www
+.env
+.env.*
+!.env.example
+zmp-cli.json
+*.tsbuildinfo

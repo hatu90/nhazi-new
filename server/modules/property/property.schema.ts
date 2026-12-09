@@ -16,6 +16,10 @@ export const wardSchema = provinceSchema.extend({ provinceCode: z.number().int()
 export type IProvince = z.infer<typeof provinceSchema>;
 export type IWard = z.infer<typeof wardSchema>;
 
+/** The map pin of a property. */
+export const coordinatesSchema = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
+export type ICoordinates = z.infer<typeof coordinatesSchema>;
+
 const storageKey = z.string().trim().min(1).max(500);
 const priceRange = (v: { rentPriceFrom?: number | null; rentPriceTo?: number | null }) =>
   v.rentPriceFrom == null || v.rentPriceTo == null || v.rentPriceFrom <= v.rentPriceTo;
@@ -31,7 +35,12 @@ export const propertySearchQuerySchema = paginationQuerySchema
     referenceAddress: z.string().trim().min(1).max(200).optional(),
     minPrice: z.coerce.number().int().nonnegative().optional(),
     maxPrice: z.coerce.number().int().nonnegative().optional(),
+    /** a point: only pinned properties within `radiusKm` of it, nearest first */
+    lat: z.coerce.number().min(-90).max(90).optional(),
+    lng: z.coerce.number().min(-180).max(180).optional(),
+    radiusKm: z.coerce.number().positive().max(100).default(10),
   })
+  .refine((v) => (v.lat === undefined) === (v.lng === undefined), { message: "Send lat and lng together", path: ["lng"] })
   .refine((v) => v.minPrice === undefined || v.maxPrice === undefined || v.minPrice <= v.maxPrice, {
     message: "minPrice must be <= maxPrice",
     path: ["maxPrice"],
@@ -52,6 +61,7 @@ export const createPropertyPayloadSchema = z
     street: z.string().trim().min(1).max(300),
     province: provinceSchema,
     ward: wardSchema,
+    coordinates: coordinatesSchema.nullable().optional(),
     rentPriceFrom: vndSchema.optional(),
     rentPriceTo: vndSchema.optional(),
     rentNegotiable: z.boolean().default(false),
@@ -81,6 +91,7 @@ export const updatePropertyPayloadSchema = z
     street: z.string().trim().min(1).max(300),
     province: provinceSchema,
     ward: wardSchema,
+    coordinates: coordinatesSchema.nullable(),
     rentPriceFrom: vndSchema.nullable(),
     rentPriceTo: vndSchema.nullable(),
     rentNegotiable: z.boolean(),
@@ -107,6 +118,10 @@ export interface IPropertySummaryResponse {
   street: string;
   province: IProvince;
   ward: IWard;
+  latitude: number | null;
+  longitude: number | null;
+  /** only when searching around a point */
+  distanceMeters?: number;
   rentPriceFrom: number | null;
   rentPriceTo: number | null;
   rentNegotiable: boolean;

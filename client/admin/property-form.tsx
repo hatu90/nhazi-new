@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useEnumOptions } from "@/client/lib/use-enum";
 import { useSend } from "@/client/lib/hooks";
-import type { IAdminPropertyResponse, PropertyCategory } from "@/client/lib/types";
+import type { IAdminPropertyResponse, ICoordinates, PropertyCategory } from "@/client/lib/types";
 import { FArea, FCheck, FNumber, FSelect, FText, useOpenReset, useSubmit } from "@/client/ui/rhf";
 import { VStack } from "@astryxdesign/core/Stack";
 import { Section } from "@/client/ui";
@@ -13,6 +13,7 @@ import { num } from "@/client/ui/form";
 import { PropertyImages } from "./property-images";
 import { ReferenceAddressPicker, type RefAddressDraft } from "./reference-address-picker";
 import { useProvinces, useWards } from "./location";
+import { LocationPin } from "./location-pin";
 
 export const categories: PropertyCategory[] = ["apartment", "house", "mini_apartment", "office"];
 
@@ -47,10 +48,12 @@ export function usePropertyForm({ initial, method, path, open, onDone }: { initi
   const [images, setImages] = useState<string[]>(allImages);
   const initialRefs = (): RefAddressDraft[] => (initial?.referenceAddresses ?? []).map((r) => ({ id: r.id, name: r.name, distance: r.distance?.toString() ?? "" }));
   const [refs, setRefs] = useState<RefAddressDraft[]>(initialRefs);
+  const savedPin = (): ICoordinates | null => (initial?.latitude != null && initial.longitude != null ? { lat: initial.latitude, lng: initial.longitude } : null);
+  const [pin, setPin] = useState<ICoordinates | null>(savedPin);
   const [uploading, setUploading] = useState(false);
   const save = useSend<object, IAdminPropertyResponse>(method, path, ["/api/admin/properties", "/api/me"]);
   // `open` is undefined for an inline form on a page: it is never reset
-  useOpenReset(!!open, () => { form.reset(defaults()); setHeaderImage(initial?.headerImage ?? null); setImages(allImages()); setRefs(initialRefs()); save.reset(); });
+  useOpenReset(!!open, () => { form.reset(defaults()); setHeaderImage(initial?.headerImage ?? null); setImages(allImages()); setRefs(initialRefs()); setPin(savedPin()); save.reset(); });
   const provinceCode = useWatch({ control: form.control, name: "provinceCode" });
 
   const provinces = useProvinces();
@@ -67,6 +70,7 @@ export function usePropertyForm({ initial, method, path, open, onDone }: { initi
       street: v.street.trim(),
       province: provinceList.find((p) => p.code === Number(v.provinceCode)),
       ward: wardList.find((w) => w.code === Number(v.wardCode)),
+      coordinates: pin,
       rentPriceFrom: num(v.rentPriceFrom) ?? null,
       rentPriceTo: num(v.rentPriceTo) ?? null,
       rentNegotiable: v.rentNegotiable,
@@ -79,13 +83,17 @@ export function usePropertyForm({ initial, method, path, open, onDone }: { initi
     onDone,
   );
 
-  return { form, submit, error: save.error, busy: save.isPending || uploading, initial, path, headerImage, setHeaderImage, images, setImages, refs, setRefs, setUploading, provinces, wards, provinceCode, provinceList, wardList };
+  return { form, submit, error: save.error, busy: save.isPending || uploading, initial, path, headerImage, setHeaderImage, images, setImages, refs, setRefs, pin, setPin, setUploading, provinces, wards, provinceCode, provinceList, wardList };
 }
 
-export function PropertyFields({ x: { form, initial, path, headerImage, setHeaderImage, images, setImages, refs, setRefs, setUploading, provinces, wards, provinceCode, provinceList, wardList } }: { x: ReturnType<typeof usePropertyForm> }) {
+export function PropertyFields({ x: { form, initial, path, headerImage, setHeaderImage, images, setImages, refs, setRefs, pin, setPin, setUploading, provinces, wards, provinceCode, provinceList, wardList } }: { x: ReturnType<typeof usePropertyForm> }) {
   const t = useTranslations("Property");
   const c = useTranslations("Common");
   const options = useEnumOptions();
+  const street = useWatch({ control: form.control, name: "street" }).trim();
+  const wardCode = useWatch({ control: form.control, name: "wardCode" });
+  const ward = wardList.find((w) => String(w.code) === wardCode)?.name;
+  const province = provinceList.find((p) => String(p.code) === provinceCode)?.name;
   return (
     <VStack gap={4}>
       <Section title={t("basics")}>
@@ -97,6 +105,7 @@ export function PropertyFields({ x: { form, initial, path, headerImage, setHeade
         <FText control={form.control} name="street" label={t("street")} required width="100%" />
         <FSelect control={form.control} name="provinceCode" label={t("province")} required search options={provinceList.map((p) => ({ value: String(p.code), label: p.name }))} placeholder={provinces.isPending ? `${c("loading")}…` : c("select")} onValueChange={() => form.setValue("wardCode", "")} width="100%" />
         <FSelect control={form.control} name="wardCode" label={t("ward")} required search disabled={!provinceCode} options={wardList.map((w) => ({ value: String(w.code), label: w.name }))} placeholder={wards.isPending && provinceCode ? `${c("loading")}…` : c("select")} width="100%" />
+        <LocationPin value={pin} onChange={setPin} query={street && ward && province ? `${street}, ${ward}, ${province}` : ""} />
       </Section>
 
       <Section title={t("nearby")}>

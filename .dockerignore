@@ -1,6 +1,8 @@
 node_modules
 .next
 .git
+miniapp
+deploy
 .env*
 !.env.example
 *.tsbuildinfo

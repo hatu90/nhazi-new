@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "src/themes/**",
     "server/infrastructure/prisma/generated/**",
+    // The Zalo mini app is its own project (React 18, ZaUI).
+    "miniapp/**",
   ]),
 ]);
 

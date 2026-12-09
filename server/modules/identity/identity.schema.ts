@@ -18,6 +18,23 @@ export const toRegisterCommand = (payload: IRegisterPayload, identity: IVerified
   identity,
 });
 
+// ── POST /api/auth/zalo ─────────────────────────────────────────────────────────
+export const zaloSignInPayloadSchema = z.object({
+  accessToken: z.string().min(1).max(4096),
+  /** Only needed on a person's first sign-in. */
+  phoneToken: z.string().min(1).max(4096).optional(),
+});
+export type IZaloSignInPayload = z.infer<typeof zaloSignInPayloadSchema>;
+export interface ILinkZaloCommand {
+  zaloUserId: string;
+  phoneNumber: string;
+  displayName: string;
+}
+export interface ISessionResponse {
+  token: string;
+  expiresAt: string;
+}
+
 // ── PATCH /api/me ───────────────────────────────────────────────────────────────
 export const updateMePayloadSchema = z
   .object({ displayName: z.string().trim().min(1).max(100).optional() })

@@ -4,6 +4,7 @@ import {
   wardSchema,
   type IAdminPropertyDetail,
   type IAdminPropertyListQuery,
+  type ICoordinates,
   type ICreatePropertyCommand,
   type IUpdatePropertyCommand,
   type IPropertyDetailResponse,
@@ -30,6 +31,8 @@ const summarySelect = {
   street: true,
   province: true,
   ward: true,
+  latitude: true,
+  longitude: true,
   rentPriceFrom: true,
   rentPriceTo: true,
   rentNegotiable: true,
@@ -62,6 +65,8 @@ const toSummary = (r: SummaryRow): IPropertySummaryResponse => ({
   street: r.street,
   province: provinceSchema.parse(r.province),
   ward: wardSchema.parse(r.ward),
+  latitude: r.latitude,
+  longitude: r.longitude,
   rentPriceFrom: numOrNull(r.rentPriceFrom),
   rentPriceTo: numOrNull(r.rentPriceTo),
   rentNegotiable: r.rentNegotiable,
@@ -105,6 +110,17 @@ const toTsQuery = (q: string) => {
   return tokens.length ? tokens.map((t) => `${t}:*`).join(" & ") : null;
 };
 
+/** Great-circle distance in meters. */
+const metersBetween = (lat1: number, lng1: number, lat2: number, lng2: number) => {
+  const rad = (degrees: number) => (degrees * Math.PI) / 180;
+  const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
+  return Math.round(12_742_000 * Math.asin(Math.sqrt(a)));
+};
+
+/** column value for a pin: undefined = unchanged, null = removed */
+const pin = (coordinates: ICoordinates | null | undefined) =>
+  coordinates === undefined ? {} : { latitude: coordinates?.lat ?? null, longitude: coordinates?.lng ?? null };
+
 export class PrismaPropertyRepository implements IPropertyRepository {
   constructor(private readonly db: PrismaClient) {}
 
@@ -129,6 +145,7 @@ export class PrismaPropertyRepository implements IPropertyRepository {
       ...(minPrice !== undefined && { rentPriceTo: { gte: minPrice } }),
       ...(maxPrice !== undefined && { rentPriceFrom: { lte: maxPrice } }),
     };
+    if (query.lat !== undefined && query.lng !== undefined) return this.searchAround(where, { ...query, lat: query.lat, lng: query.lng });
     if (referenceAddress) {
       // "near X": nearest first (unknown distance last), so page through the links of X rather than the properties
       const linkWhere: Prisma.PropertyReferenceAddressWhereInput = { referenceAddress: { slug: referenceAddress }, property: where };
@@ -153,6 +170,30 @@ export class PrismaPropertyRepository implements IPropertyRepository {
       this.db.property.count({ where }),
     ]);
     return paginated(rows.map(toSummary), total, query);
+  }
+
+  /** Nearest first. A bounding box keeps the candidates few; the exact distance is then computed here. */
+  private async searchAround(where: Prisma.PropertyWhereInput, query: IPropertySearchQuery & { lat: number; lng: number }) {
+    const { lat, lng, radiusKm } = query;
+    const latSpan = radiusKm / 111;
+    const lngSpan = radiusKm / (111 * Math.max(Math.cos((lat * Math.PI) / 180), 0.1));
+    const candidates = await this.db.property.findMany({
+      where: { AND: [where, { latitude: { gte: lat - latSpan, lte: lat + latSpan }, longitude: { gte: lng - lngSpan, lte: lng + lngSpan } }] },
+      select: { id: true, latitude: true, longitude: true },
+    });
+    const near = candidates
+      .map((c) => ({ id: c.id, meters: metersBetween(lat, lng, c.latitude!, c.longitude!) }))
+      .filter((c) => c.meters <= radiusKm * 1000)
+      .sort((a, b) => a.meters - b.meters || a.id.localeCompare(b.id));
+    const { skip, take } = toSkipTake(query);
+    const page = near.slice(skip, skip + take);
+    const rows = await this.db.property.findMany({ where: { id: { in: page.map((c) => c.id) } }, select: summarySelect });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const items = page.flatMap(({ id, meters }) => {
+      const row = byId.get(id);
+      return row ? [{ ...toSummary(row), distanceMeters: meters }] : [];
+    });
+    return paginated(items, near.length, query);
   }
 
   async findPublicById(propertyId: string) {
@@ -235,6 +276,7 @@ export class PrismaPropertyRepository implements IPropertyRepository {
         street: c.street,
         province: c.province,
         ward: c.ward,
+        ...pin(c.coordinates),
         rentPriceFrom: c.rentPriceFrom,
         rentPriceTo: c.rentPriceTo,
         rentNegotiable: c.rentNegotiable,
@@ -261,6 +303,7 @@ export class PrismaPropertyRepository implements IPropertyRepository {
         street: c.street,
         province: c.province,
         ward: c.ward,
+        ...pin(c.coordinates),
         rentPriceFrom: c.rentPriceFrom,
         rentPriceTo: c.rentPriceTo,
         rentNegotiable: c.rentNegotiable,
