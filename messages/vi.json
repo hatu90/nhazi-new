@@ -194,6 +194,9 @@
     "total": "Tổng"
   },
   "Common": {
+    "footerCopyright": "© {year} {company}. Bảo lưu mọi quyền.",
+    "footerTaxCode": "MST {taxCode}",
+    "footerPhone": "Điện thoại {phone}",
     "signIn": "Đăng nhập",
     "signOut": "Đăng xuất",
     "dashboard": "Bảng điều khiển",

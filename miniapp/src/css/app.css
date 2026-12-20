@@ -18,15 +18,6 @@
 /* No min-height here: it would override ZaUI's 100vh on .zaui-page and leave short pages ending mid-screen. */
 .page-bg { background: var(--c-bg); }
 
-.hero {
-  background: linear-gradient(135deg, #006af5 0%, #3b8cff 100%);
-  color: #fff;
-  padding: 20px 16px 24px;
-  border-radius: 0 0 24px 24px;
-}
-.hero h1 { margin: 0 0 4px; font-size: 22px; font-weight: 700; }
-.hero p { margin: 0 0 14px; opacity: 0.9; font-size: 14px; }
-
 .section { padding: 16px 16px 0; }
 .section-title { margin: 0 0 10px; font-size: 16px; font-weight: 700; color: var(--c-text); }
 .section-row { display: flex; align-items: center; justify-content: space-between; }
@@ -64,40 +55,14 @@
 
 .profile { display: flex; align-items: center; gap: 14px; padding: 16px; background: var(--c-card); }
 .profile h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
-.bell { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--c-bg); color: var(--c-text); }
-.bell .badge { position: absolute; top: -4px; right: -4px; padding: 1px 6px; }
-.greeting { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--c-card); }
-.greeting h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
-.plain { flex: none; border: 0; background: none; padding: 0; }
 .link { display: block; margin: 0 0 0 auto; border: 0; background: none; padding: 8px 0; color: var(--c-primary); font-size: 14px; font-weight: 600; }
-.section-row .badge { margin-bottom: 10px; }
-
-.switch { display: flex; gap: 4px; margin: 12px 16px 0; padding: 4px; border-radius: 999px; background: #e4e6ea; }
-.switch button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; border: 0; border-radius: 999px; background: none; color: var(--c-muted); font-size: 14px; font-weight: 600; }
-.switch button[aria-selected="true"] { background: var(--c-card); color: var(--c-text); box-shadow: var(--shadow); }
-.switch .badge { padding: 1px 7px; }
-
-/* The one thing to read first on Home. */
-.hero-card { display: flex; flex-direction: column; gap: 8px; padding: 20px; border-radius: 20px; color: #fff; box-shadow: var(--shadow); }
-.hero-card[data-tone="primary"] { background: linear-gradient(135deg, #0057cc, #006af5); }
-.hero-card[data-tone="danger"] { background: linear-gradient(135deg, #a51d1d, #c62828); }
-.hero-card[data-tone="success"] { background: linear-gradient(135deg, #0e6a32, #12803c); }
-.hero-card[data-tone="neutral"] { background: var(--c-card); color: var(--c-text); }
-.hero-title { font-size: 18px; font-weight: 700; }
-.hero-label { font-size: 13px; line-height: 1.4; opacity: 0.92; overflow-wrap: anywhere; }
-.hero-amount { font-size: 32px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.hero-button { min-height: 44px; margin-top: 6px; border: 0; border-radius: 999px; background: #fff; color: var(--c-text); font-size: 15px; font-weight: 700; }
-.hero-card[data-tone="neutral"] .hero-button { background: var(--c-bg); }
-.hero-foot { margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.3); font-size: 13px; }
-
-.meter { height: 6px; border-radius: 999px; background: var(--c-line); overflow: hidden; }
-.meter span { display: block; height: 100%; border-radius: inherit; background: var(--c-primary); }
-.hero-card .meter { background: rgba(255, 255, 255, 0.3); }
-.hero-card .meter span { background: #fff; }
+.section-title .badge { margin-left: 8px; vertical-align: 1px; padding: 1px 8px; }
+/* The link sits on the title's line without making the row any taller. */
+.section-row .link { flex: none; margin: -8px 0 2px; }
 
 .tasks .task + .task { border-top: 1px solid var(--c-line); }
 .task { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 12px; border: 0; background: none; color: var(--c-text); text-align: left; }
-.task:active, .lease-head:active, .lease-actions button:active { background: var(--c-bg); }
+.task:active { background: var(--c-bg); }
 .task > .zaui-icon { flex: none; color: var(--c-muted); }
 .task-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; font-weight: 700; }
 .task-icon[data-tone="info"] { background: #e6f0ff; color: #0050b3; }
@@ -108,16 +73,68 @@
 .task-title { font-size: 14px; font-weight: 600; }
 .task-detail { margin-top: 2px; font-size: 12px; color: var(--c-muted); }
 .task-value { flex: none; font-size: 14px; }
+.skeleton { display: flex; flex-direction: column; gap: 12px; }
+.skeleton > div { border-radius: var(--radius); background: #e4e6ea; animation: pulse 1.2s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: 0.5; } }
 
-.lease-head { display: flex; flex-direction: column; width: 100%; padding: 14px; border: 0; background: none; color: var(--c-text); text-align: left; }
-.lease-rent { margin-top: 8px; }
-.lease-rent b { font-size: 20px; }
-.period { display: flex; flex-direction: column; gap: 6px; padding: 0 14px 14px; }
-.period .row-between b { flex: none; color: var(--c-text); }
-.lease-actions { display: flex; border-top: 1px solid var(--c-line); }
-.lease-actions button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border: 0; background: none; color: var(--c-primary); }
-.lease-actions span:last-child { font-size: 12px; color: var(--c-text); }
+/* Rentals | properties, at a glance. */
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.kpis .card { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 14px 16px; }
+.kpis b { font-size: 28px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kpis span { font-size: 12px; color: var(--c-muted); }
+
+/* Rental and property cards: identity, tags, the figure that matters, then actions. */
+.entity { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 20px; }
+.card.entity + .card.entity { margin-top: 16px; }
+.entity button { border: 0; background: none; padding: 0; color: var(--c-text); font-family: inherit; text-align: left; }
+.entity button:active { opacity: 0.7; }
+.entity-head { display: flex; align-items: center; gap: 12px; width: 100%; }
+.entity-head > .zaui-icon { flex: none; color: var(--c-muted); }
+.entity-avatar { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(135deg, #e8f1ff, #d6e6ff); color: #0050b3; font-size: 18px; font-weight: 700; }
+.entity-title, .entity-sub { display: block; overflow-wrap: anywhere; }
+.entity-title { font-size: 16px; font-weight: 700; line-height: 1.3; }
+.entity-sub { margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--c-muted); }
+
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { padding: 4px 10px; border-radius: 999px; background: var(--c-bg); font-size: 12px; color: #4b5563; }
+.tag-strong { background: var(--c-text); color: #fff; font-weight: 600; }
+
+/* What the tenant owes; the tint says how pressing it is. */
+.entity button.due { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; border-radius: 14px; background: #eef5ff; }
+.entity button.due[data-tone="danger"] { background: #fdecec; }
+.entity button.due[data-tone="success"] { background: #eaf7ef; }
+.due-label, .due-amount, .due-when { display: block; }
+.due-label { font-size: 12px; color: var(--c-muted); }
+.due-amount { margin-top: 2px; font-size: 24px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.due-when { margin-top: 2px; font-size: 12px; font-weight: 600; color: #0050b3; }
+.due[data-tone="danger"] .due-when, .due[data-tone="danger"] .due-amount { color: var(--c-danger); }
+.due[data-tone="success"] .due-amount { color: var(--c-success); font-size: 18px; }
+.due-go { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--c-card); }
+
+.note { display: flex; align-items: center; gap: 8px; margin-top: -6px; font-size: 13px; color: var(--c-warning); }
+.note b { font-variant-numeric: tabular-nums; }
+
+.meter-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 12px; color: var(--c-muted); }
+.meter-head b { flex: none; color: var(--c-text); }
+.meter { height: 6px; border-radius: 999px; background: var(--c-line); overflow: hidden; }
+.meter span { display: block; height: 100%; border-radius: inherit; background: var(--c-primary); }
+.meter-block[data-tone="warning"] .meter span { background: var(--c-warning); }
+.meter-block[data-tone="warning"] .meter-head b { color: var(--c-warning); }
+
+.figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.entity .figures button { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--c-bg); }
+.entity .figures button[data-tone="danger"] { background: #fdecec; color: var(--c-danger); }
+.entity .figures button[data-tone="warning"] { background: #fdf3e4; color: var(--c-warning); }
+.figures b { font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.figures span { font-size: 11px; line-height: 1.3; color: var(--c-muted); }
+.figures button[data-tone] span { color: inherit; }
+
+.entity-actions { display: flex; gap: 8px; padding-top: 14px; border-top: 1px solid var(--c-line); }
+.entity .entity-actions button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--c-primary); }
+.entity-actions span:last-child { font-size: 12px; color: var(--c-text); text-align: center; }
+
 .invite { border: 1px solid var(--c-primary); }
+.stack { margin-top: 12px; }
 
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .stats .card + .card { margin-top: 0; }
@@ -205,7 +222,34 @@ label.chip { text-align: center; }
 .sign-in h1 { margin: 0; color: var(--c-primary); font-size: 32px; }
 .sign-in h2 { margin: 0; font-size: 18px; }
 
+/* ZaUI puts 24px between list items on top of their own padding, which reads as extra space above the second item on. */
+.zaui-list .zaui-list-item:not(:last-child) { margin-bottom: 0; }
+
 /* ZaUI's Header is fixed and reserves no room, so every page starts below it. */
 .zaui-page { padding-top: calc(var(--zaui-safe-area-inset-top, 0px) + 44px); padding-bottom: calc(var(--tabs-height) + 36px); }
 /* Room for the action bar sitting above the tabs. */
 .zaui-page.with-bar { padding-bottom: calc(var(--tabs-height) + 96px); }
+
+/* Home has no ZaUI header: the greeting is the top of the page. The right padding keeps clear of Zalo's floating buttons. */
+.zaui-page.home-page { padding-top: var(--zaui-safe-area-inset-top, 0px); }
+.greeting { padding: 16px 96px 0 16px; }
+.greeting h1 { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 700; color: var(--c-text); overflow-wrap: anywhere; }
+
+/* Home cards: a hairline edge and a wide soft shadow, more air, quieter dividers. */
+.home-page { --radius: 20px; --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px -8px rgba(16, 24, 40, 0.08); }
+.home-page .card { border: 1px solid rgba(16, 24, 40, 0.06); }
+.home-page .invite { border-color: var(--c-primary); }
+
+.home-page .tasks { padding: 4px 0; }
+.home-page .task { font-family: inherit; position: relative; gap: 14px; min-height: 68px; padding: 12px 16px; }
+.home-page .task + .task { border-top: 0; }
+/* The divider starts under the text, not under the icon. */
+.home-page .task + .task::before { content: ""; position: absolute; top: 0; left: 72px; right: 16px; border-top: 1px solid #f0f1f3; }
+.home-page .task-icon { width: 42px; height: 42px; border-radius: 50%; }
+.home-page .task-title { font-size: 15px; letter-spacing: -0.01em; }
+.home-page .task > .zaui-icon { color: #c2c6cd; }
+/* A count wears the colour of its row. */
+.home-page .task-value { min-width: 26px; padding: 0 8px; border-radius: 999px; background: #f2f3f5; font-size: 13px; line-height: 26px; text-align: center; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.home-page .task-icon[data-tone="info"] ~ .task-value { background: #e6f0ff; color: #0050b3; }
+.home-page .task-icon[data-tone="warning"] ~ .task-value { background: #fdf0dd; color: var(--c-warning); }
+.home-page .task-icon[data-tone="danger"] ~ .task-value { background: #fde7e7; color: var(--c-danger); }

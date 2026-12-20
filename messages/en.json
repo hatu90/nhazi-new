@@ -194,6 +194,9 @@
     "total": "Total"
   },
   "Common": {
+    "footerCopyright": "© {year} {company}. All rights reserved.",
+    "footerTaxCode": "Tax code {taxCode}",
+    "footerPhone": "Phone {phone}",
     "signIn": "Sign in",
     "signOut": "Sign out",
     "dashboard": "Dashboard",

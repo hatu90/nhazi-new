@@ -1,5 +1,6 @@
 import type { IDashboardRepository } from "@/server/modules/dashboard/dashboard.repository";
-import type { IDashboardResponse, IDuePeriod, IOverdueInvoice, IPendingPayment } from "@/server/modules/dashboard/dashboard.schema";
+import type { IDashboardResponse, IDuePeriod, IOverdueInvoice, IPendingPayment, IPortfolioProperty, IRental } from "@/server/modules/dashboard/dashboard.schema";
+import { provinceSchema, wardSchema } from "@/server/modules/property/property.schema";
 import type { Prisma, PrismaClient } from "../client";
 import { isoDate, isoDateTime, num } from "../mappers";
 
@@ -7,6 +8,8 @@ import { isoDate, isoDateTime, num } from "../mappers";
 const SHOWN = 5;
 
 const sum = (xs: { amount: Prisma.Decimal }[]) => xs.reduce((s, x) => s + num(x.amount), 0);
+
+const address = (p: { street: string; ward: unknown; province: unknown }) => `${p.street}, ${wardSchema.parse(p.ward).name}, ${provinceSchema.parse(p.province).name}`;
 
 const leaseLabel = { select: { unit: { select: { unitName: true } }, property: { select: { propertyName: true } } } } as const;
 
@@ -31,7 +34,7 @@ export class PrismaDashboardRepository implements IDashboardRepository {
     const payment = { deletedAt: null, invoice: { ...inScope, deletedAt: null } };
     const openRequest = { ...inScope, deletedAt: null, status: { in: ["open", "in_progress"] as ("open" | "in_progress")[] } };
 
-    const [units, occupied, dueTotal, due, requestTotal, maintenance, closeLease, requests, overdue, pendingTotal, pending, collected] = await Promise.all([
+    const [units, occupied, dueTotal, due, requestTotal, maintenance, closeLease, requests, overdue, pendingTotal, pending, collected, portfolio] = await Promise.all([
       this.db.unit.count({ where: { ...inScope, deletedAt: null } }),
       this.db.lease.groupBy({ by: ["unitId"], where: { ...inScope, ...running } }),
       this.db.billingPeriod.count({ where: { ...inScope, status: "active", endDate: { lte: today }, lease: running } }),
@@ -54,9 +57,11 @@ export class PrismaDashboardRepository implements IDashboardRepository {
       this.db.payment.count({ where: { ...payment, status: "pending" } }),
       this.pendingPayments({ ...payment, status: "pending" }),
       this.db.payment.aggregate({ _sum: { amount: true }, where: { ...payment, status: "confirmed", paidOn: { gte: monthStart, lt: nextMonth } } }),
+      this.portfolio(propertyIds, today),
     ]);
 
     return {
+      portfolio,
       properties: { total: propertyIds.length, units, occupiedUnits: occupied.length },
       periodsToClose: { total: dueTotal, items: due.map(toDuePeriod) },
       requests: {
@@ -78,7 +83,7 @@ export class PrismaDashboardRepository implements IDashboardRepository {
     const live = { ...invoiceOf, status: { in: ["pending", "partial"] as ("pending" | "partial")[] }, dueDate: { lt: today } };
     const reported = { deletedAt: null, createdBy: accountId, invoice: invoiceOf };
 
-    const [leases, active, dueTotal, due, overdue, pendingTotal, pending, paid] = await Promise.all([
+    const [leases, active, dueTotal, due, overdue, pendingTotal, pending, paid, rentals] = await Promise.all([
       this.db.lease.count({ where: mine }),
       this.db.lease.count({ where: running }),
       this.db.billingPeriod.count({ where: { status: "active", endDate: { lte: today }, lease: running } }),
@@ -92,14 +97,87 @@ export class PrismaDashboardRepository implements IDashboardRepository {
       this.db.payment.count({ where: { ...reported, status: "pending" } }),
       this.pendingPayments({ ...reported, status: "pending" }),
       this.db.payment.aggregate({ _sum: { amount: true }, where: { ...reported, status: "confirmed", paidOn: { gte: monthStart, lt: nextMonth } } }),
+      this.rentals(accountId, today),
     ]);
 
     return {
+      rentals,
       leases: { total: leases, active },
       periodsToClose: { total: dueTotal, items: due.map(toDuePeriod) },
       overdueInvoices: overdue,
       payments: { total: pendingTotal, items: pending, paidThisMonth: paid._sum.amount ? num(paid._sum.amount) : 0 },
     };
+  }
+
+  private async portfolio(propertyIds: string[], today: Date): Promise<IPortfolioProperty[]> {
+    const inScope = { propertyId: { in: propertyIds } };
+    const unpaid = { ...inScope, deletedAt: null, status: { in: ["pending", "partial"] as ("pending" | "partial")[] } };
+    const [properties, units, occupied, invoices, overdue, requests, payments] = await Promise.all([
+      this.db.property.findMany({
+        where: { id: { in: propertyIds } },
+        orderBy: [{ propertyName: "asc" }, { id: "asc" }],
+        select: { id: true, propertyName: true, category: true, street: true, ward: true, province: true },
+      }),
+      this.db.unit.groupBy({ by: ["propertyId"], where: { ...inScope, deletedAt: null }, _count: { _all: true } }),
+      this.db.lease.groupBy({ by: ["propertyId", "unitId"], where: { ...inScope, deletedAt: null, activatedAt: { not: null }, terminatedAt: null } }),
+      this.db.invoice.groupBy({ by: ["propertyId"], where: unpaid, _count: { _all: true } }),
+      this.db.invoice.groupBy({ by: ["propertyId"], where: { ...unpaid, dueDate: { lt: today } }, _count: { _all: true } }),
+      this.db.request.groupBy({ by: ["propertyId", "priority"], where: { ...inScope, deletedAt: null, status: { in: ["open", "in_progress"] } }, _count: { _all: true } }),
+      // A payment has no property of its own, so it is counted through its invoice.
+      this.db.payment.findMany({ where: { deletedAt: null, status: "pending", invoice: { ...inScope, deletedAt: null } }, select: { invoice: { select: { propertyId: true } } } }),
+    ]);
+    const countOf = (rows: { propertyId: string; _count: { _all: number } }[], id: string) => rows.filter((r) => r.propertyId === id).reduce((s, r) => s + r._count._all, 0);
+    return properties.map((p) => ({
+      id: p.id,
+      name: p.propertyName,
+      category: p.category,
+      address: address(p),
+      units: countOf(units, p.id),
+      occupiedUnits: occupied.filter((l) => l.propertyId === p.id).length,
+      unpaidInvoices: countOf(invoices, p.id),
+      overdueInvoices: countOf(overdue, p.id),
+      openRequests: countOf(requests, p.id),
+      urgentRequests: countOf(requests.filter((r) => r.priority === "urgent"), p.id),
+      pendingPayments: payments.filter((x) => x.invoice.propertyId === p.id).length,
+    }));
+  }
+
+  /** Every started lease of the tenant (drafts are hidden from them), with what it owes and its running period. */
+  private async rentals(accountId: string, today: Date): Promise<IRental[]> {
+    const leases = await this.db.lease.findMany({
+      where: { deletedAt: null, activatedAt: { not: null }, accountLeases: { some: { accountId } } },
+      select: {
+        id: true,
+        unit: { select: { floor: true, area: true } },
+        property: { select: { street: true, ward: true, province: true } },
+        billingPeriods: { where: { status: "active" }, orderBy: { startDate: "asc" }, take: 1, select: { startDate: true, endDate: true } },
+        invoices: {
+          where: { deletedAt: null, status: { in: ["pending", "partial"] } },
+          orderBy: [{ dueDate: "asc" }, { id: "asc" }],
+          select: { id: true, amount: true, dueDate: true, payments: { where: { deletedAt: null, status: { in: ["pending", "confirmed"] } }, select: { amount: true, status: true } } },
+        },
+      },
+    });
+    return leases.map((lease) => {
+      // What was reported and awaits confirmation is not asked for again.
+      const owing = lease.invoices.map((i) => ({ id: i.id, dueDate: i.dueDate, left: num(i.amount) - sum(i.payments) })).filter((i) => i.left > 0);
+      const [next] = owing;
+      const [period] = lease.billingPeriods;
+      return {
+        leaseId: lease.id,
+        address: address(lease.property),
+        floor: lease.unit.floor,
+        area: num(lease.unit.area),
+        unpaid: {
+          count: owing.length,
+          amount: owing.reduce((s, i) => s + i.left, 0),
+          overdue: !!next && next.dueDate < today,
+          next: next ? { invoiceId: next.id, dueDate: isoDate(next.dueDate) } : null,
+        },
+        awaitingAmount: sum(lease.invoices.flatMap((i) => i.payments.filter((p) => p.status === "pending"))),
+        period: period ? { startDate: isoDate(period.startDate), endDate: isoDate(period.endDate) } : null,
+      };
+    });
   }
 
   /** Overdue invoices, oldest due date first, each with what is still owed (confirmed payments only count). */

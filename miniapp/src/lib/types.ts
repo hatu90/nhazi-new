@@ -74,15 +74,39 @@ export type PendingPayment = { id: string; invoiceId: string; propertyId: string
 export type OpenRequest = { id: string; propertyId: string; propertyName: string; unitName: string | null; title: string; priority: RequestPriority; status: RequestStatus };
 type List<T> = { total: number; items: T[] };
 
+export type PortfolioProperty = {
+  id: string;
+  name: string;
+  category: PropertyCategory;
+  address: string;
+  units: number;
+  occupiedUnits: number;
+  unpaidInvoices: number;
+  overdueInvoices: number;
+  openRequests: number;
+  urgentRequests: number;
+  pendingPayments: number;
+};
+export type Rental = {
+  leaseId: string;
+  address: string;
+  floor: number;
+  area: number;
+  unpaid: { count: number; amount: number; overdue: boolean; next: { invoiceId: string; dueDate: string } | null };
+  awaitingAmount: number;
+  period: { startDate: string; endDate: string } | null;
+};
+
 export type Dashboard = {
   management: {
     properties: { total: number; units: number; occupiedUnits: number };
+    portfolio: PortfolioProperty[];
     periodsToClose: List<DuePeriod>;
     requests: List<OpenRequest>;
     overdueInvoices: List<OverdueInvoice> & { outstanding: number };
     payments: List<PendingPayment> & { collectedThisMonth: number };
   };
-  tenant: { periodsToClose: List<DuePeriod>; overdueInvoices: List<OverdueInvoice>; payments: List<PendingPayment> };
+  tenant: { rentals: Rental[]; periodsToClose: List<DuePeriod>; overdueInvoices: List<OverdueInvoice>; payments: List<PendingPayment> };
 };
 
 export type Invitation = {

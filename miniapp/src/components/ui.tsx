@@ -76,11 +76,14 @@ export const ListGroup = ({ title, children }: { title?: string; children: React
 /** ZaUI keeps list titles on one line, which lets a long one push the suffix off screen. */
 export const wrapped = (text: string) => (<span style={{ whiteSpace: "normal" }}>{text}</span>) as never;
 
-export const Section = ({ title, action, children }: { title?: string; action?: ReactNode; children: ReactNode }) => (
+export const Section = ({ title, count, action, children }: { title?: string; count?: number; action?: ReactNode; children: ReactNode }) => (
   <div className="section">
     {title ? (
       <div className="section-row">
-        <h3 className="section-title">{title}</h3>
+        <h3 className="section-title">
+          {title}
+          {count ? <Badge tone="warning">{count}</Badge> : null}
+        </h3>
         {action}
       </div>
     ) : null}

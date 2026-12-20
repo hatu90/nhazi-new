@@ -54,9 +54,43 @@ export interface IDashboardList<T> {
   items: T[];
 }
 
+/** One property the account manages, with what is going on in it. */
+export interface IPortfolioProperty {
+  id: string;
+  name: string;
+  category: string;
+  address: string;
+  units: number;
+  occupiedUnits: number;
+  /** pending / partial invoices, due or not */
+  unpaidInvoices: number;
+  overdueInvoices: number;
+  /** open or in progress */
+  openRequests: number;
+  urgentRequests: number;
+  /** payments waiting to be confirmed */
+  pendingPayments: number;
+}
+
+/** One started lease of the account as tenant; its names, status and rent come from `GET /api/lease`. */
+export interface IRental {
+  leaseId: string;
+  address: string;
+  floor: number;
+  area: number;
+  /** Invoices with something left to pay once reported payments are taken off; `amount` is that rest. */
+  unpaid: { count: number; amount: number; overdue: boolean; next: { invoiceId: string; dueDate: string } | null };
+  /** reported, not confirmed yet */
+  awaitingAmount: number;
+  /** the running billing period */
+  period: { startDate: string; endDate: string } | null;
+}
+
 export interface IDashboardResponse {
   management: {
     properties: { total: number; units: number; occupiedUnits: number };
+    /** every managed property, by name */
+    portfolio: IPortfolioProperty[];
     periodsToClose: IDashboardList<IDuePeriod>;
     requests: IDashboardList<IOpenRequest> & { maintenance: number; closeLease: number };
     overdueInvoices: IDashboardList<IOverdueInvoice> & { outstanding: number };
@@ -64,6 +98,7 @@ export interface IDashboardResponse {
   };
   tenant: {
     leases: { total: number; active: number };
+    rentals: IRental[];
     periodsToClose: IDashboardList<IDuePeriod>;
     overdueInvoices: IDashboardList<IOverdueInvoice> & { outstanding: number };
     /** payments this account reported that nobody has confirmed yet */

@@ -12,8 +12,8 @@ const TABS = [
 /** The tab a screen belongs to. */
 function tabOf(pathname: string): string {
   if (pathname.startsWith("/search")) return "/search";
-  // Single properties open from Account; the property list, leases and notifications from Home.
-  if (pathname === "/account" || pathname.startsWith("/manage/")) return "/account";
+  // Everything else, properties and leases included, opens from Home.
+  if (pathname === "/account") return "/account";
   return "/";
 }
 

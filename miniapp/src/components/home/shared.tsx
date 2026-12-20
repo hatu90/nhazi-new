@@ -15,7 +15,7 @@ export type Task = {
   icon: string;
   tone: "danger" | "warning" | "info";
   title: string;
-  detail: string;
+  detail?: string;
   value?: string;
   onClick: () => void;
 };
@@ -30,7 +30,7 @@ export const TaskList = ({ tasks }: { tasks: Task[] }) => (
         </span>
         <span className="grow">
           <span className="task-title">{task.title}</span>
-          <span className="task-detail">{task.detail}</span>
+          {task.detail ? <span className="task-detail">{task.detail}</span> : null}
         </span>
         {task.value ? <b className="task-value">{task.value}</b> : null}
         <Ico name="zi-chevron-right" />
