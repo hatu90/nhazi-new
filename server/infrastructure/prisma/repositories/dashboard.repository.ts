@@ -37,12 +37,12 @@ export class PrismaDashboardRepository implements IDashboardRepository {
     const [units, occupied, dueTotal, due, requestTotal, maintenance, closeLease, requests, overdue, pendingTotal, pending, collected, portfolio] = await Promise.all([
       this.db.unit.count({ where: { ...inScope, deletedAt: null } }),
       this.db.lease.groupBy({ by: ["unitId"], where: { ...inScope, ...running } }),
-      this.db.billingPeriod.count({ where: { ...inScope, status: "active", endDate: { lte: today }, lease: running } }),
+      this.db.billingPeriod.count({ where: { ...inScope, ...needsAction(today), lease: running } }),
       this.db.billingPeriod.findMany({
-        where: { ...inScope, status: "active", endDate: { lte: today }, lease: running },
+        where: { ...inScope, ...needsAction(today), lease: running },
         orderBy: [{ endDate: "asc" }, { id: "asc" }],
         take: SHOWN,
-        select: { id: true, propertyId: true, leaseId: true, startDate: true, endDate: true, lease: leaseLabel },
+        select: { id: true, status: true, propertyId: true, leaseId: true, startDate: true, endDate: true, lease: leaseLabel },
       }),
       this.db.request.count({ where: openRequest }),
       this.db.request.count({ where: { ...openRequest, type: "maintenance" } }),
@@ -86,12 +86,12 @@ export class PrismaDashboardRepository implements IDashboardRepository {
     const [leases, active, dueTotal, due, overdue, pendingTotal, pending, paid, rentals] = await Promise.all([
       this.db.lease.count({ where: mine }),
       this.db.lease.count({ where: running }),
-      this.db.billingPeriod.count({ where: { status: "active", endDate: { lte: today }, lease: running } }),
+      this.db.billingPeriod.count({ where: { ...needsAction(today), lease: running } }),
       this.db.billingPeriod.findMany({
-        where: { status: "active", endDate: { lte: today }, lease: running },
+        where: { ...needsAction(today), lease: running },
         orderBy: [{ endDate: "asc" }, { id: "asc" }],
         take: SHOWN,
-        select: { id: true, propertyId: true, leaseId: true, startDate: true, endDate: true, lease: leaseLabel },
+        select: { id: true, status: true, propertyId: true, leaseId: true, startDate: true, endDate: true, lease: leaseLabel },
       }),
       this.overdue(live),
       this.db.payment.count({ where: { ...reported, status: "pending" } }),
@@ -142,15 +142,17 @@ export class PrismaDashboardRepository implements IDashboardRepository {
     }));
   }
 
-  /** Every started lease of the tenant (drafts are hidden from them), with what it owes and its running period. */
+  /** Every lease of the tenant, drafts included (their list has them, and they can be billed), with what it owes and its running period. */
   private async rentals(accountId: string, today: Date): Promise<IRental[]> {
     const leases = await this.db.lease.findMany({
-      where: { deletedAt: null, activatedAt: { not: null }, accountLeases: { some: { accountId } } },
+      where: { deletedAt: null, accountLeases: { some: { accountId } } },
       select: {
         id: true,
+        activatedAt: true,
         unit: { select: { floor: true, area: true } },
         property: { select: { street: true, ward: true, province: true } },
-        billingPeriods: { where: { status: "active" }, orderBy: { startDate: "asc" }, take: 1, select: { startDate: true, endDate: true } },
+        terminatedAt: true,
+        billingPeriods: { where: { status: { in: ["active", "unresolved"] } }, orderBy: { startDate: "asc" }, select: { status: true, startDate: true, endDate: true } },
         invoices: {
           where: { deletedAt: null, status: { in: ["pending", "partial"] } },
           orderBy: [{ dueDate: "asc" }, { id: "asc" }],
@@ -162,7 +164,10 @@ export class PrismaDashboardRepository implements IDashboardRepository {
       // What was reported and awaits confirmation is not asked for again.
       const owing = lease.invoices.map((i) => ({ id: i.id, dueDate: i.dueDate, left: num(i.amount) - sum(i.payments) })).filter((i) => i.left > 0);
       const [next] = owing;
-      const [period] = lease.billingPeriods;
+      const period = lease.billingPeriods.find((p) => p.status === "active");
+      // The rule of `needsAction`, on a lease that still runs.
+      const due = !lease.activatedAt || lease.terminatedAt ? [] : lease.billingPeriods.filter((p) => p.status === "unresolved" || p.endDate <= today);
+      const pending = lease.invoices.flatMap((i) => i.payments.filter((p) => p.status === "pending"));
       return {
         leaseId: lease.id,
         address: address(lease.property),
@@ -174,7 +179,8 @@ export class PrismaDashboardRepository implements IDashboardRepository {
           overdue: !!next && next.dueDate < today,
           next: next ? { invoiceId: next.id, dueDate: isoDate(next.dueDate) } : null,
         },
-        awaitingAmount: sum(lease.invoices.flatMap((i) => i.payments.filter((p) => p.status === "pending"))),
+        awaitingAmount: sum(pending),
+        periodsToClose: due.length,
         period: period ? { startDate: isoDate(period.startDate), endDate: isoDate(period.endDate) } : null,
       };
     });
@@ -212,7 +218,10 @@ export class PrismaDashboardRepository implements IDashboardRepository {
   }
 }
 
-const toDuePeriod = (r: { id: string; propertyId: string; leaseId: string; startDate: Date; endDate: Date; lease: { unit: { unitName: string }; property: { propertyName: string } } }): IDuePeriod => ({
-  id: r.id, propertyId: r.propertyId, propertyName: r.lease.property.propertyName, leaseId: r.leaseId, unitName: r.lease.unit.unitName,
+/** Periods somebody has to act on. */
+const needsAction = (today: Date): Prisma.BillingPeriodWhereInput => ({ OR: [{ status: "unresolved" }, { status: "active", endDate: { lte: today } }] });
+
+const toDuePeriod = (r: { id: string; status: string; propertyId: string; leaseId: string; startDate: Date; endDate: Date; lease: { unit: { unitName: string }; property: { propertyName: string } } }): IDuePeriod => ({
+  id: r.id, status: r.status as IDuePeriod["status"], propertyId: r.propertyId, propertyName: r.lease.property.propertyName, leaseId: r.leaseId, unitName: r.lease.unit.unitName,
   startDate: isoDate(r.startDate), endDate: isoDate(r.endDate),
 });

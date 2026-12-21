@@ -2,7 +2,7 @@ import type { IPriceVersion } from "@/lib/billing/pricing";
 import type { IPaginated } from "@/server/shared/pagination";
 import type { ServiceUsageBase } from "@/server/shared/schema";
 import type { IRentVersion } from "../lease/lease.schema";
-import type { IBillingPeriodDetailRecord, IBillingPeriodListQuery, IBillingPeriodResponse } from "./billing.schema";
+import type { BillingPeriodStatus, IBillingPeriodDetailRecord, IBillingPeriodListQuery, IBillingPeriodResponse } from "./billing.schema";
 
 /** Everything the usecase needs to open the next period of a lease. */
 export interface IOpenContext {
@@ -20,10 +20,11 @@ export interface IOpenContext {
     /** A lease cannot end before someone moved in. */
     lastMemberJoinedAt: string | null;
   };
-  lastPeriod: { id: string; startDate: string; endDate: string; status: "active" | "closed"; rentAmount: number } | null;
+  lastPeriod: { id: string; startDate: string; endDate: string; status: BillingPeriodStatus; rentAmount: number } | null;
   subscriptions: {
     id: string;
     quantity: number;
+    details: string | null;
     startDate: string;
     endDate: string | null;
     meterId: string | null;
@@ -60,6 +61,6 @@ export interface IBillingRepository {
   /** Period + usages in one transaction. ConflictError PERIOD_ACTIVE / PERIOD_OVERLAP. Returns the new id. */
   createPeriod(c: INewPeriod): Promise<string>;
 
-  findUsage(propertyId: string, periodId: string, usageId: string): Promise<{ usageBase: ServiceUsageBase; billed: boolean; periodStatus: "active" | "closed" } | null>;
+  findUsage(propertyId: string, periodId: string, usageId: string): Promise<{ usageBase: ServiceUsageBase; billed: boolean; periodStatus: BillingPeriodStatus } | null>;
   setUsageQuantity(usageId: string, quantity: number): Promise<void>;
 }

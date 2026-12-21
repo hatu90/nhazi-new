@@ -131,6 +131,11 @@ export function plan(event: NotificationEvent, c: ITargetContext, x: IEventExtra
       return out(staff("Kỳ thanh toán quá hạn chốt", body, c.managerIds, "urgent"), tenant("Kỳ thanh toán quá hạn chốt", body, tenants, "urgent"));
     }
 
+    case "billing_period.unresolved": {
+      const body = `${where(c)} · ${dmy(c.startDate)} → ${dmy(c.date)}`;
+      return out(staff("Kỳ thanh toán chờ xử lý", `${body}. Hãy ghi chỉ số cuối kỳ để phát hành hóa đơn.`, c.managerIds, "warning"), tenant("Kỳ thanh toán chờ xử lý", `${body}. Hãy ghi chỉ số cuối kỳ.`, tenants, "warning"));
+    }
+
     // ── requests ──
     case "request.created":
       return out(staff(c.label, [where(c), c.detail && excerpt(c.detail)].filter(Boolean).join(" · "), c.fieldIds, "warning"));

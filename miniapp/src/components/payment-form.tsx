@@ -1,45 +1,37 @@
 import { useState } from "react";
-import { Button, Input, useSnackbar } from "zmp-ui";
+import { Button, Input } from "zmp-ui";
 import { formatMoney, todayIso } from "@/lib/format";
 import { useSend } from "@/lib/hooks";
-import { errorText, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { uploadEvidence } from "@/lib/upload";
 import type { PaymentMethod } from "@/lib/types";
-import { Chips, DateInput, Field, FormSheet, NumberInput } from "@/components/ui";
+import { AddPhotos } from "@/components/add-photos";
+import { Chips, DateInput, Field, NumberInput } from "@/components/ui";
+
+// The server's limit on proof photos per payment.
+const MAX_EVIDENCE = 20;
 
 /**
  * Tenant ("I paid this", pending until confirmed, with photos) or staff (`leaseId` omitted: recorded as received).
  */
-export function PaymentSheet({ path, owed, leaseId, onClose }: { path: string; owed: number; leaseId?: string; onClose: () => void }) {
+export function PaymentForm({ path, owed, leaseId, onDone }: { path: string; owed: number; leaseId?: string; onDone: () => void }) {
   const staff = !leaseId;
-  const { openSnackbar } = useSnackbar();
   const [amount, setAmount] = useState(String(owed));
   const [method, setMethod] = useState<PaymentMethod>(staff ? "cash" : "bank_transfer");
   const [paidOn, setPaidOn] = useState(todayIso());
   const [reference, setReference] = useState("");
   const [evidence, setEvidence] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
-  const save = useSend<object>("POST", `${path}/payments`, { done: staff ? t.paymentRecorded : t.paymentSent, onSuccess: onClose });
+  const save = useSend<object>("POST", `${path}/payments`, { done: staff ? t.paymentRecorded : t.paymentSent, onSuccess: onDone });
 
-  const pick = async (input: HTMLInputElement) => {
-    const files = Array.from(input.files ?? []);
-    if (!files.length || !leaseId) return;
-    setUploading(true);
-    try {
-      for (const file of files) {
-        const uploaded = await uploadEvidence(leaseId, file);
-        setEvidence((all) => [...all, uploaded]);
-      }
-    } catch (error) {
-      openSnackbar({ text: errorText(error), type: "error" });
-    } finally {
-      setUploading(false);
-      input.value = "";
-    }
+  const addEvidence = async (photo: Blob) => {
+    if (!leaseId) return;
+    const uploaded = await uploadEvidence(leaseId, photo);
+    setEvidence((all) => [...all, uploaded]);
   };
 
   return (
-    <FormSheet title={staff ? t.recordPayment : t.reportPayment} onClose={onClose}>
+    <>
       <Field label={t.amount} hint={formatMoney(Number(amount))}>
         <NumberInput value={amount} onChange={setAmount} />
       </Field>
@@ -57,10 +49,7 @@ export function PaymentSheet({ path, owed, leaseId, onClose }: { path: string; o
               {t.photo} {i + 1} ✕
             </button>
           ))}
-          <label className="chip">
-            {uploading ? "…" : t.addPhoto}
-            <input type="file" accept="image/*" multiple hidden disabled={uploading} onChange={(event) => void pick(event.target)} />
-          </label>
+          <AddPhotos label={t.addPhoto} room={MAX_EVIDENCE - evidence.length} busy={uploading} onBusy={setUploading} onPhoto={addEvidence} />
         </div>
       )}
       <Button
@@ -71,6 +60,6 @@ export function PaymentSheet({ path, owed, leaseId, onClose }: { path: string; o
       >
         {staff ? t.recordPayment : t.send}
       </Button>
-    </FormSheet>
+    </>
   );
 }

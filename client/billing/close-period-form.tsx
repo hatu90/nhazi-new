@@ -4,15 +4,13 @@ import { useTranslations } from "next-intl";
 import { useInvoiceTitle } from "@/client/lib/use-invoice-title";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
-import { useQuery } from "@tanstack/react-query";
 import { useForm, useWatch } from "react-hook-form";
-import { api } from "@/client/lib/api";
 import { formatDate, formatMoney, todayIso } from "@/client/lib/format";
-import { useSend } from "@/client/lib/hooks";
-import type { IInvoicePreview } from "@/client/lib/types";
+import { useGet, useSend } from "@/client/lib/hooks";
 import { Raised, Section } from "@/client/ui";
 import { num } from "@/client/ui/form";
 import { FDate, FNumber, useOpenReset, useSubmit } from "@/client/ui/rhf";
+import { planClose, type ICloseContext } from "@/lib/billing/close";
 
 export interface IMeterToRead {
   meterId: string;
@@ -70,22 +68,20 @@ export function useClosePeriodForm({ path, invalidate, period, meters = [], askN
     const v = watched.readings?.[m.meterId];
     return v !== undefined && v !== "" && Number(v) >= m.openingValue;
   });
-  const body = {
-    endDate: watched.endDate,
-    readings: meters.map((m) => ({ meterId: m.meterId, value: num(watched.readings?.[m.meterId] ?? "") })),
-    ...(askNextEnd && { next: { endDate: watched.nextEnd } }),
-  };
   const ready = complete && !!watched.endDate && (!askNextEnd || !!watched.nextEnd);
-  const preview = useQuery({
-    queryKey: [`${path}/preview`, body],
-    queryFn: () => api<IInvoicePreview>(`${path}/preview`, { method: "POST", body }),
-    enabled: open && ready,
-    retry: false,
-  });
-  return { form, submit, error: save.error, busy: save.isPending, period, meters, askNextEnd, readings, ready, preview, today };
+  const context = useGet<ICloseContext>(path, undefined, { enabled: open });
+  const invoice =
+    ready && context.data
+      ? planClose(context.data, {
+          endDate: watched.endDate!,
+          nextEnd: askNextEnd ? watched.nextEnd : undefined,
+          readings: Object.fromEntries(meters.map((m) => [m.meterId, Number(watched.readings?.[m.meterId])])),
+        })
+      : null;
+  return { form, submit, error: save.error, busy: save.isPending, period, meters, askNextEnd, readings, ready, context, invoice, today };
 }
 
-export function ClosePeriodFields({ x: { form, period, meters, askNextEnd, readings, ready, preview, today } }: { x: ReturnType<typeof useClosePeriodForm> }) {
+export function ClosePeriodFields({ x: { form, period, meters, askNextEnd, readings, ready, context, invoice, today } }: { x: ReturnType<typeof useClosePeriodForm> }) {
   const t = useTranslations("ClosePeriod");
   const it = useInvoiceTitle();
   if (!period) return null;
@@ -128,27 +124,29 @@ export function ClosePeriodFields({ x: { form, period, meters, askNextEnd, readi
       )}
 
       <Section title={t("invoice")}>
-        {!ready ? (
+        {context.error ? (
+          <Text size="sm" color="secondary">{context.error.message}</Text>
+        ) : !ready ? (
           <Text size="sm" color="secondary">{t("enterReadings")}</Text>
-        ) : preview.isPending ? (
+        ) : !invoice ? (
           <Text size="sm" color="secondary">{t("calculating")}</Text>
-        ) : preview.error ? (
-          <Text size="sm" color="secondary">{preview.error.message}</Text>
-        ) : !preview.data.items.length ? (
+        ) : invoice.error ? (
+          <Text size="sm" color="secondary">{invoice.error.message}</Text>
+        ) : !invoice.lines.length ? (
           <Text size="sm" color="secondary">{t("nothing")}</Text>
         ) : (
           <Raised>
             <VStack gap={2}>
-              <Text size="sm" color="secondary">{t("issued", { title: it(preview.data.title ?? ""), date: formatDate(today) })}</Text>
-              {preview.data.items.map((row, i) => (
-                <HStack key={i} justify="between" gap={2}>
+              <Text size="sm" color="secondary">{t("issued", { title: it(invoice.title), date: formatDate(today) })}</Text>
+              {invoice.lines.map((row) => (
+                <HStack key={row.key} justify="between" gap={2}>
                   <Text size="sm">{it(row.title)}</Text>
                   <Text size="sm">{formatMoney(row.amount)}</Text>
                 </HStack>
               ))}
               <HStack justify="between" gap={2}>
                 <Text weight="semibold">{t("total")}</Text>
-                <Text weight="semibold">{formatMoney(preview.data.total)}</Text>
+                <Text weight="semibold">{formatMoney(invoice.total)}</Text>
               </HStack>
             </VStack>
           </Raised>

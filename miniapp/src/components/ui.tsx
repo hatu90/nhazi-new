@@ -1,14 +1,15 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { Button, Icon, List, Modal, Sheet, Spinner } from "zmp-ui";
-import { errorText, t } from "@/lib/i18n";
+import { Button, DatePicker, Icon, List, Modal, Picker, Sheet, Spinner } from "zmp-ui";
+import { currentLocale, errorText, t } from "@/lib/i18n";
+import { formatDate, todayIso } from "@/lib/format";
 
 /** `Icon` takes a closed union of names; the wrapper lets screens pass plain strings. */
 export const Ico = ({ name, size = 16 }: { name: string; size?: number }) => <Icon icon={name as never} size={size} />;
 
 const TONES: Record<string, string> = {
   active: "success", paid: "success", confirmed: "success", resolved: "success",
-  upcoming: "info", open: "info", in_progress: "warning", pending: "warning", partial: "warning", high: "warning",
+  upcoming: "info", open: "info", in_progress: "warning", unresolved: "warning", pending: "warning", partial: "warning", high: "warning",
   rejected: "danger", urgent: "danger", overdue: "danger",
 };
 export const Badge = ({ tone = "neutral", children }: { tone?: string; children: ReactNode }) => (
@@ -123,9 +124,88 @@ export const Field = ({ label, hint, children }: { label: string; hint?: ReactNo
   </label>
 );
 
-export const DateInput = ({ value, onChange, type = "date" }: { value: string; onChange: (value: string) => void; type?: "date" | "time" }) => (
-  <input className="input" type={type} value={value} onChange={(event) => onChange(event.target.value)} />
-);
+const pickerLocale = currentLocale === "vi" ? "vi-VN" : "en-US";
+
+/** `yyyy-mm-dd` as local midnight; `new Date(iso)` would read it as UTC. */
+const toDate = (iso: string) => {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(year, month - 1, day);
+};
+const pad = (n: number) => String(n).padStart(2, "0");
+const toIso = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+/**
+ * ZaUI's date picker over a `yyyy-mm-dd` string, "" when nothing is picked. What it gets wrong, and this works around:
+ * - a controlled `value` leaves the field blank, so it gets `defaultValue` and the text shown comes from ours;
+ * - it reports nothing until all three columns have a value, so it starts on today even when empty;
+ * - it reports a date just by being opened, so an empty field takes one only on confirm;
+ * - it crashes on reopening after a month change shortened the day (31 Jan → Feb), so it is remounted once closed.
+ */
+export function DateInput({ value, onChange, clearable }: { value: string; onChange: (value: string) => void; clearable?: boolean }) {
+  const [session, setSession] = useState(0);
+  const pending = useRef<string>();
+  const remount = () => {
+    pending.current = undefined;
+    setSession((n) => n + 1);
+  };
+  return (
+    <>
+      <DatePicker
+        key={session}
+        locale={pickerLocale}
+        defaultValue={toDate(value || todayIso())}
+        formatPickedValueDisplay={() => (value ? formatDate(value) : "")}
+        onChange={(date) => {
+          pending.current = toIso(date);
+          if (value) onChange(pending.current);
+        }}
+        // Called with false after any way of closing, once the sheet has slid out.
+        onVisibilityChange={(open) => open || remount()}
+        // Confirming without scrolling takes the date on show.
+        action={{ text: t.confirm, close: true, onClick: () => value || onChange(pending.current ?? todayIso()) }}
+      />
+      {clearable && value ? (
+        <Button
+          size="small"
+          variant="tertiary"
+          onClick={(event) => {
+            // Inside a <label>, and this button unmounts: without this the click moves on to the input and reopens it.
+            event.preventDefault();
+            onChange("");
+            remount();
+          }}
+        >
+          {t.clear}
+        </Button>
+      ) : null}
+    </>
+  );
+}
+
+const timeColumn = (name: "hour" | "minute", count: number) => ({
+  name,
+  options: Array.from({ length: count }, (_, n) => ({ value: pad(n), displayName: pad(n) })),
+});
+const TIME_COLUMNS = [timeColumn("hour", 24), timeColumn("minute", 60)];
+
+/** ZaUI has no time picker, so hour and minute columns over an `HH:mm` string. */
+export function TimeInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [hour, minute] = value.split(":");
+  return (
+    <Picker
+      data={TIME_COLUMNS}
+      defaultValue={{ hour, minute }}
+      formatPickedValueDisplay={() => value}
+      onChange={(picked) => onChange(`${picked.hour.value}:${picked.minute.value}`)}
+      action={{ text: t.confirm, close: true }}
+      suffix={
+        <span className="zaui-date-picker-suffix">
+          <Ico name="zi-clock-1" />
+        </span>
+      }
+    />
+  );
+}
 
 export const NumberInput = ({ value, onChange, decimal }: { value: string; onChange: (value: string) => void; decimal?: boolean }) => (
   <input
@@ -137,14 +217,26 @@ export const NumberInput = ({ value, onChange, decimal }: { value: string; onCha
   />
 );
 
+/**
+ * ZaUI locks the page's scrolling while a sheet or modal is open, and unlocks it only when `visible` turns false. Ours
+ * close by unmounting, so call this in whatever renders one.
+ */
+export function useScrollUnlock() {
+  useEffect(() => () => document.querySelectorAll(".zaui-page.disable-scrolling").forEach((page) => page.classList.remove("disable-scrolling")), []);
+}
+
 /** A bottom sheet form. Render it only while open, so its state starts fresh each time. */
-export const FormSheet = ({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) => (
-  <Sheet visible onClose={onClose} title={title} autoHeight mask handler swipeToClose>
-    <div className="sheet-body">{children}</div>
-  </Sheet>
-);
+export function FormSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useScrollUnlock();
+  return (
+    <Sheet visible onClose={onClose} title={title} autoHeight mask handler swipeToClose>
+      <div className="sheet-body">{children}</div>
+    </Sheet>
+  );
+}
 
 export function Confirm({ title, onConfirm, onClose }: { title: string; onConfirm: () => void; onClose: () => void }) {
+  useScrollUnlock();
   return (
     <Modal
       visible

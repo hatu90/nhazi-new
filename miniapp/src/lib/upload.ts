@@ -3,7 +3,7 @@ import { api } from "@/lib/api";
 const MAX_SIDE = 1600;
 
 /** Phone photos easily pass the server's 5 MB limit, so they are scaled down and re-encoded as JPEG first. */
-async function shrink(file: File): Promise<Blob> {
+async function shrink(file: Blob): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
@@ -27,15 +27,23 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 /** Stages one photo for a property that is still being created; returns its storage path. */
-export async function uploadDraftImage(file: File): Promise<string> {
+export async function uploadDraftImage(file: Blob): Promise<string> {
   const form = new FormData();
   form.append("file", await shrink(file), "photo.jpg");
   const { path } = await api<{ path: string }>("/api/admin/drafts/uploads", { method: "POST", body: form });
   return path;
 }
 
+/** Uploads one photo of a property; it shows up only once its path is added to the property's `images`. */
+export async function uploadPropertyImage(propertyId: string, file: Blob): Promise<string> {
+  const form = new FormData();
+  form.append("file", await shrink(file), "photo.jpg");
+  const { path } = await api<{ path: string }>(`/api/admin/properties/${propertyId}/uploads`, { method: "POST", body: form });
+  return path;
+}
+
 /** Uploads one proof-of-payment photo under the lease; returns its storage path. */
-export async function uploadEvidence(leaseId: string, file: File): Promise<string> {
+export async function uploadEvidence(leaseId: string, file: Blob): Promise<string> {
   const form = new FormData();
   form.append("file", await shrink(file), "photo.jpg");
   const { path } = await api<{ path: string }>(`/api/lease/${leaseId}/uploads`, { method: "POST", body: form });

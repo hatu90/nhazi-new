@@ -21,6 +21,7 @@ import { pricesSchema } from "@/server/modules/service/service.schema";
 import { deriveStatus } from "@/server/modules/verification/verification.rules";
 import { toUnit } from "./unit.repository";
 import { today as todayStr } from "@/server/modules/lease/lease.rules";
+import { toTsQuery } from "./text-search";
 
 const unitWhere = { deletedAt: null } as const;
 
@@ -97,18 +98,6 @@ const textSearch = (q: string): Prisma.PropertyWhereInput => ({
     ...(slugify(q) ? [{ referenceAddresses: { some: { referenceAddress: { slug: { contains: slugify(q) } } } } }] : []),
   ],
 });
-
-/** "Hà Nội" -> "ha:* & noi:*": accent-stripped prefix tokens for to_tsquery. Null when nothing searchable remains. */
-const toTsQuery = (q: string) => {
-  const tokens = q
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean);
-  return tokens.length ? tokens.map((t) => `${t}:*`).join(" & ") : null;
-};
 
 /** Great-circle distance in meters. */
 const metersBetween = (lat1: number, lng1: number, lat2: number, lng2: number) => {

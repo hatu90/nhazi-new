@@ -90,6 +90,10 @@ export class RunScheduledNotificationsUseCase implements IUseCase<{ now?: string
         ? { event: "billing_period.overdue", targetType: "billing_period", targetId: p.id, extra: { daysLate: late }, dedupeKey: `billing_period.overdue:${p.id}:${Math.floor((late - 1) / WEEK)}` }
         : { event: "billing_period.closing_soon", targetType: "billing_period", targetId: p.id, dedupeKey: `billing_period.closing_soon:${p.id}` });
     });
+    await this.eachPage((after) => this.notifications.unresolvedPeriods(BATCH, after), async (p) => {
+      const week = Math.floor(Math.max(0, daysBetween(p.endDate, day)) / WEEK);
+      await this.notifier.publish({ event: "billing_period.unresolved", targetType: "billing_period", targetId: p.id, dedupeKey: `billing_period.unresolved:${p.id}:${week}` });
+    });
     const invoices = await this.eachPage((after) => this.notifications.overdueInvoices(day, BATCH, after), async (i) => {
       const late = daysBetween(i.dueDate, day);
       await this.notifier.publish({ event: "invoice.overdue", targetType: "invoice", targetId: i.id, extra: { daysLate: late }, dedupeKey: `invoice.overdue:${i.id}:${Math.floor((late - 1) / WEEK)}` });

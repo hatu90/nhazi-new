@@ -188,3 +188,9 @@ export function previewBill(inputs: IChargeInput[]): IBillPreview {
   const lines = inputs.map(priceCharge);
   return { lines, total: lines.reduce((s, l) => s + l.amount, 0), unpriced: lines.filter((l) => !l.cost).map((l) => l.key) };
 }
+
+/**
+ * People billed for a per-person service: those registered on the subscription (`details` names them, `quantity` counts
+ * them). One with nobody named, as in older records, bills everyone living there.
+ */
+export const billedPeople = (subscription: { quantity: number; details: string | null }, everyone: number) => (subscription.details ? subscription.quantity : everyone);

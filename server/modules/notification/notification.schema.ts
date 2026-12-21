@@ -11,7 +11,7 @@ export const NOTIFICATION_EVENTS = [
   "invitation.received", "invitation.accepted", "invitation.declined",
   "lease.started", "lease.ended",
   "agreement.updated",
-  "billing_period.closed", "billing_period.closing_soon", "billing_period.overdue",
+  "billing_period.closed", "billing_period.closing_soon", "billing_period.overdue", "billing_period.unresolved",
   "request.created", "request.status_changed", "request.assigned",
   "request_comment.created",
   "invoice.created", "invoice.cancelled", "invoice.overdue",

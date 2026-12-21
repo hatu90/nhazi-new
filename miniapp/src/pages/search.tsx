@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Header, Page } from "zmp-ui";
+import { Page } from "zmp-ui";
 import { t } from "@/lib/i18n";
 import type { Point } from "@/lib/position";
 import type { PublicPropertyCard } from "@/lib/types";
@@ -64,20 +64,33 @@ export default function SearchPage() {
 
   return (
     <Page className="page-bg search-page">
-      <Header title={t.search} showBackIcon={false} />
+      {/* Our own title row, not ZaUI's Header, so the list/map switch can sit in it. */}
+      <header className="title-row">
+        <h1>{t.search}</h1>
+        {/* Names the view it switches to. */}
+        <button type="button" className="view-toggle" onClick={() => setFilters({ view: view === "map" ? "" : "map" })}>
+          <Ico name={view === "map" ? "zi-list-1" : "zi-location"} size={16} />
+          {t.views[view === "map" ? "list" : "map"]}
+        </button>
+      </header>
       <Section>
         <div className="form">
           <input className="input" type="search" value={text} maxLength={100} placeholder={t.searchHint} onChange={(event) => setText(event.target.value)} />
-          <div className="scroll-row">
+          <NearFilter
+            near={near}
+            radius={radius}
+            onNear={(point) => setFilters({ lat: point ? String(point.lat) : "", lng: point ? String(point.lng) : "" })}
+            onRadius={(value) => setFilters({ radius: value })}
+          >
             <Chips<Category>
               value={category}
               options={{ all: t.allCategories, ...t.categories }}
               onChange={(value) => setFilters({ category: value === "all" ? "" : value })}
             />
-          </div>
+          </NearFilter>
         </div>
       </Section>
-      {/* Fills the rest of the screen; the controls float over it while the results scroll or pan underneath. */}
+      {/* Fills the rest of the screen; the results scroll or pan inside it. */}
       <div className="display">
         {view === "map" ? (
           <Suspense fallback={<Loading />}>
@@ -90,20 +103,6 @@ export default function SearchPage() {
             </PagedList>
           </div>
         )}
-        <div className="view-toggle" role="group">
-          {(["list", "map"] as const).map((key) => (
-            <button key={key} type="button" data-active={view === key} aria-pressed={view === key} onClick={() => setFilters({ view: key === "map" ? key : "" })}>
-              <Ico name={key === "map" ? "zi-location" : "zi-list-1"} size={16} />
-              {t.views[key]}
-            </button>
-          ))}
-        </div>
-        <NearFilter
-          near={near}
-          radius={radius}
-          onNear={(point) => setFilters({ lat: point ? String(point.lat) : "", lng: point ? String(point.lng) : "" })}
-          onRadius={(value) => setFilters({ radius: value })}
-        />
       </div>
     </Page>
   );

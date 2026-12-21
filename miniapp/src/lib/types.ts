@@ -1,3 +1,4 @@
+import type { IResolveCharges } from "@billing/close";
 /**
  * The subset of the backend's responses this app reads. Kept here so the mini app builds on its own; the source of
  * truth is `server/modules/<module>/<module>.schema.ts` in the repo root.
@@ -25,10 +26,21 @@ export type ManagedProperty = {
   name: string;
   category: PropertyCategory;
   street: string;
-  ward: { name: string };
-  province: { name: string };
+  ward: { code: number; name: string; codename: string; provinceCode: number };
+  province: { code: number; name: string; codename: string };
+  latitude: number | null;
+  longitude: number | null;
+  rentPriceFrom: number | null;
+  rentPriceTo: number | null;
+  rentNegotiable: boolean;
+  rules: string[];
   role: PropertyRole;
+  /** storage keys, in gallery order */
+  images: string[];
+  imageUrls: string[];
+  headerImage: string | null;
   units: { id: string; name: string; area: number; floor: number; rentPrice: number | null; rentNegotiable: boolean }[];
+  referenceAddresses: { id: string; name: string; distance: number | null }[];
 };
 
 export type LeaseSummary = {
@@ -40,6 +52,8 @@ export type LeaseSummary = {
   members: { id: string; name: string; phoneNumber: string | null }[];
 };
 
+export type Subscription = { id: string; serviceName: string; serviceId: string; usageBase: UsageBase; meterId: string | null; meterName: string | null; quantity: number; details: string | null; startDate: string; endDate: string | null };
+
 export type ManagedLease = Omit<LeaseSummary, "members"> & {
   unitName: string;
   startDate: string;
@@ -47,6 +61,7 @@ export type ManagedLease = Omit<LeaseSummary, "members"> & {
   terminatedAt: string | null;
   depositAmount: number;
   firstPeriodEnd: string | null;
+  subscriptions: Subscription[];
   pendingInvites: string[];
   handovers: Handover[];
   members: { id: string; name: string; phoneNumber: string | null; yearOfBirth: number }[];
@@ -68,7 +83,7 @@ export type PropertyStats = {
   invoices: { overdue: number };
 };
 
-export type DuePeriod = { id: string; propertyId: string; propertyName: string; leaseId: string; unitName: string; endDate: string };
+export type DuePeriod = { id: string; status: "active" | "unresolved"; propertyId: string; propertyName: string; leaseId: string; unitName: string; endDate: string };
 export type OverdueInvoice = { id: string; propertyId: string; propertyName: string; leaseId: string; unitName: string; title: string; dueDate: string; outstanding: number };
 export type PendingPayment = { id: string; invoiceId: string; propertyId: string; propertyName: string; leaseId: string; unitName: string; amount: number; paidOn: string };
 export type OpenRequest = { id: string; propertyId: string; propertyName: string; unitName: string | null; title: string; priority: RequestPriority; status: RequestStatus };
@@ -94,6 +109,7 @@ export type Rental = {
   area: number;
   unpaid: { count: number; amount: number; overdue: boolean; next: { invoiceId: string; dueDate: string } | null };
   awaitingAmount: number;
+  periodsToClose: number;
   period: { startDate: string; endDate: string } | null;
 };
 
@@ -130,13 +146,26 @@ export type Lease = {
   depositAmount: number;
 };
 
-export type MeterToRead = { meterId: string; serviceName: string; openingValue: number };
-
-export type MyBilling = {
-  current: { id: string; startDate: string; endDate: string; rentAmount: number; services: { subscriptionId: string; serviceName: string }[]; meters: MeterToRead[] } | null;
+/** The tenant's view of one lease (`/api/lease/:leaseId`). */
+export type LeaseDetail = Lease & {
+  members: { id: string; name: string; phoneNumber: string | null; yearOfBirth: number; leftAt: string | null }[];
+  subscriptions: Pick<Subscription, "id" | "serviceName" | "usageBase" | "meterId" | "quantity" | "details" | "startDate" | "endDate">[];
+  handovers: Pick<Handover, "id" | "itemName" | "quantity" | "condition" | "description">[];
 };
 
-export type InvoicePreview = { title: string | null; items: { title: string; amount: number }[]; total: number };
+export type MeterToRead = { meterId: string; serviceName: string; openingValue: number };
+
+export type ResolveForm = Omit<IResolveCharges, "meters"> & {
+  periodId: string;
+  startDate: string;
+  endDate: string;
+  meters: (IResolveCharges["meters"][number] & { suggestedValue: number | null })[];
+};
+
+export type MyBilling = {
+  unresolved: { id: string; startDate: string; endDate: string } | null;
+  current: { id: string; startDate: string; endDate: string; rentAmount: number; services: { subscriptionId: string; serviceName: string }[]; meters: MeterToRead[] } | null;
+};
 
 export type Invoice = {
   id: string;
@@ -146,6 +175,8 @@ export type Invoice = {
   title: string;
   amount: number;
   paidAmount: number;
+  /** Tenant lists only: reported, not confirmed yet. */
+  pendingAmount?: number;
   dueDate: string;
   status: InvoiceStatus;
 };
@@ -183,7 +214,7 @@ export type RequestDetail = RequestSummary & {
   comments: { id: string; author: { displayName: string }; body: string; createdAt: string }[];
 };
 
-export type BillingPeriod = { id: string; leaseId: string; unitName: string; startDate: string; endDate: string; rentAmount: number };
+export type BillingPeriod = { id: string; status: "active" | "closed" | "unresolved"; leaseId: string; unitName: string; startDate: string; endDate: string; rentAmount: number };
 
 export type BillingPeriodDetail = BillingPeriod & {
   usages: { id: string; serviceName: string; usageBase: string; meterId: string | null; openingReading: { value: number } | null }[];

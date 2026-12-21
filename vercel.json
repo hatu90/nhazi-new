@@ -6,6 +6,10 @@
       "schedule": "0 1 * * *"
     },
     {
+      "path": "/api/cron/billing",
+      "schedule": "0 16 * * *"
+    },
+    {
       "path": "/api/cron/verification",
       "schedule": "0 2 * * *"
     }

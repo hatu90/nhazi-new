@@ -85,8 +85,9 @@ export async function closePeriodTx(
   periodId: string,
   endDate: string,
   closings: { usageId: string; meterId: string; on: string; quantity: number }[],
+  status: "closed" | "unresolved" = "closed",
 ): Promise<void> {
-  const closed = await tx.billingPeriod.updateMany({ where: { id: periodId, status: "active" }, data: { status: "closed", endDate: d(endDate) } });
+  const closed = await tx.billingPeriod.updateMany({ where: { id: periodId, status: "active" }, data: { status, endDate: d(endDate) } });
   if (closed.count === 0) throw new ConflictError("The period is already closed", "PERIOD_CLOSED");
   for (const c of closings) {
     await tx.usage.update({ where: { id: c.usageId }, data: { closingReadingId: await readingIdAt(tx, c.meterId, c.on), quantity: c.quantity } });

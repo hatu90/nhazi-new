@@ -6,7 +6,7 @@ import {
   leaseAgreementsSchema,
   type IInvoiceDetailResponse,
   type IInvoiceListQuery,
-  type IInvoiceResponse,
+  type IMyInvoiceResponse,
   type ILeaseListQuery,
   type IMonthBreakdown,
   type ILeaseDocument,
@@ -92,6 +92,16 @@ export class PrismaLeaseRepository implements ILeaseRepository {
         agreements: true,
         documents: true,
         leaseMembers: { orderBy: { joinedAt: "asc" } },
+        serviceSubscriptions: {
+          where: { deletedAt: null },
+          select: { id: true, meterId: true, quantity: true, details: true, startDate: true, endDate: true, service: { select: { serviceName: true, usageBase: true } } },
+          orderBy: { startDate: "asc" },
+        },
+        handovers: {
+          where: { deletedAt: null },
+          select: { id: true, quantity: true, itemCondition: true, description: true, inventoryItem: { select: { inventoryName: true } } },
+          orderBy: { createdAt: "asc" },
+        },
       },
     });
     if (!row) return null;
@@ -120,6 +130,17 @@ export class PrismaLeaseRepository implements ILeaseRepository {
         joinedAt: isoDate(m.joinedAt),
         leftAt: isoDateOrNull(m.leftAt),
       })),
+      subscriptions: row.serviceSubscriptions.map((s) => ({
+        id: s.id,
+        serviceName: s.service.serviceName,
+        usageBase: s.service.usageBase,
+        meterId: s.meterId,
+        quantity: s.quantity,
+        details: s.details,
+        startDate: isoDate(s.startDate),
+        endDate: isoDateOrNull(s.endDate),
+      })),
+      handovers: row.handovers.map((h) => ({ id: h.id, itemName: h.inventoryItem.inventoryName, quantity: h.quantity, condition: h.itemCondition, description: h.description })),
     };
   }
 
@@ -236,19 +257,20 @@ export class PrismaLeaseRepository implements ILeaseRepository {
     const [rows, total] = await Promise.all([
       this.db.invoice.findMany({
         where,
-        include: { payments: { where: { deletedAt: null, status: "confirmed" }, select: { amount: true } } },
+        include: { payments: { where: { deletedAt: null, status: { in: ["confirmed", "pending"] } }, select: { amount: true, status: true } } },
         orderBy: [{ dueDate: "desc" }, { id: "asc" }],
         ...toSkipTake(query),
       }),
       this.db.invoice.count({ where }),
     ]);
-    const items: IInvoiceResponse[] = rows.map((r) => ({
+    const items: IMyInvoiceResponse[] = rows.map((r) => ({
       id: r.id,
       leaseId: r.leaseId,
       kind: r.kind,
       title: r.title,
       amount: num(r.amount),
-      paidAmount: r.payments.reduce((sum, p) => sum + num(p.amount), 0),
+      paidAmount: r.payments.filter((p) => p.status === "confirmed").reduce((sum, p) => sum + num(p.amount), 0),
+      pendingAmount: r.payments.filter((p) => p.status === "pending").reduce((sum, p) => sum + num(p.amount), 0),
       dueDate: isoDate(r.dueDate),
       status: r.status,
       createdAt: isoDateTime(r.createdAt),

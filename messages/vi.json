@@ -191,7 +191,14 @@
     "calculating": "Đang tính…",
     "nothing": "Không có gì để xuất hóa đơn.",
     "issued": "{title} · phát hành {date}",
-    "total": "Tổng"
+    "total": "Tổng",
+    "resolveTitle": "Hoàn tất kỳ thanh toán",
+    "resolveSubmit": "Xác nhận và phát hành hóa đơn",
+    "resolveHint": "Kỳ {from} → {to} đã kết thúc. Xác nhận sẽ phát hành hóa đơn.",
+    "recorded": "Chỉ số đã ghi: {n}",
+    "onFile": "Chỉ số đang lưu: {n}",
+    "dueDate": "Hạn thanh toán",
+    "suggested": "Để trống nếu là {amount}"
   },
   "Common": {
     "footerCopyright": "© {year} {company}. Bảo lưu mọi quyền.",
@@ -314,9 +321,9 @@
     "management": "Quản lý",
     "tenant": "Người thuê",
     "occupiedUnits": "{occupied}/{total} phòng đang có người thuê",
-    "periodsToClose": "Kỳ thanh toán cần chốt",
-    "periodsToCloseHint": "Đã hết kỳ, chưa chốt",
-    "noPeriodsToClose": "Không có kỳ thanh toán nào cần chốt.",
+    "periodsToClose": "Kỳ thanh toán cần xử lý",
+    "periodsToCloseHint": "Đã hết kỳ, chưa lập hóa đơn",
+    "noPeriodsToClose": "Không có kỳ thanh toán nào đang chờ.",
     "endedOn": "Kết thúc {date}",
     "requests": "Yêu cầu",
     "requestsDetail": "{maintenance} bảo trì · {closeLease} kết thúc hợp đồng",
@@ -358,7 +365,8 @@
     "sendRequest": "Gửi yêu cầu",
     "moveOut": "Ngày trả phòng",
     "requestDetails": "Chi tiết",
-    "requestsHint": "Báo sự cố, đặt câu hỏi hoặc yêu cầu kết thúc hợp đồng."
+    "requestsHint": "Báo sự cố, đặt câu hỏi hoặc yêu cầu kết thúc hợp đồng.",
+    "unresolvedPeriod": "Kỳ đã kết thúc đang chờ chỉ số"
   },
   "Enums": {
     "status": {
@@ -385,7 +393,8 @@
       "low": "Thấp",
       "normal": "Bình thường",
       "high": "Cao",
-      "urgent": "Khẩn cấp"
+      "urgent": "Khẩn cấp",
+      "unresolved": "Chờ chỉ số"
     },
     "role": {
       "owner": "Chủ nhà",
@@ -702,7 +711,8 @@
     "priceBase": "Giá · {base}",
     "noPrice": "Chưa có giá",
     "priceAbove": "Trên {n}{unit} · {rate}",
-    "priceUpTo": "Đến {n}{unit} · {rate}"
+    "priceUpTo": "Đến {n}{unit} · {rate}",
+    "addReadings": "Ghi chỉ số"
   },
   "LeaseForm": {
     "unitTerm": "Phòng & thời hạn",

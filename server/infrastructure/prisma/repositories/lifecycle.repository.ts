@@ -2,17 +2,20 @@ import type { IPriceVersion } from "@/lib/billing/pricing";
 import type { IBillingRepository } from "@/server/modules/billing/billing.repository";
 import type { INewInvoice } from "@/server/modules/invoice/invoice.schema";
 import type {
+  IActivePeriod,
+  IAutoClosePlan,
   IBilledLine,
   ICloseLeasePlan,
   ILifecycleContext,
   ILifecycleRepository,
+  IResolvePlan,
   IRolloverPlan,
   IStartPlan,
   ISubscriptionPlan,
 } from "@/server/modules/lifecycle/lifecycle.repository";
 import type { IInvoicePlan } from "@/server/modules/lifecycle/lifecycle.schema";
 import { ConflictError } from "@/server/shared/errors";
-import type { PrismaClient } from "../client";
+import type { Prisma, PrismaClient } from "../client";
 import { isoDate, isoDateOrNull, num, numOrNull, orConflict } from "../mappers";
 import { closePeriodTx, createInvoiceTx, createPeriodTx, createRefundTx, insertReadings, readingIdAt, usageIdOf, type Tx } from "../writers";
 
@@ -49,6 +52,47 @@ async function toInvoice(tx: Tx, scope: IScope, plan: IInvoicePlan, periods: { n
   };
 }
 
+const periodInclude = {
+  usages: {
+    orderBy: { createdAt: "asc" },
+    include: {
+      openingReading: { select: { readingValue: true } },
+      closingReading: { select: { readingValue: true } },
+      invoiceItems: { where: { voidedAt: null }, select: { id: true }, take: 1 },
+      serviceSubscription: { include: { service: { select: { serviceName: true, usageBase: true } } } },
+    },
+  },
+} satisfies Prisma.BillingPeriodInclude;
+
+const toPeriod = (p: Prisma.BillingPeriodGetPayload<{ include: typeof periodInclude }>): IActivePeriod => ({
+  id: p.id,
+  startDate: isoDate(p.startDate),
+  endDate: isoDate(p.endDate),
+  rentAmount: num(p.rentAmount),
+  usages: p.usages.map((u) => ({
+    id: u.id,
+    subscriptionId: u.subscriptionId,
+    serviceName: u.serviceSubscription.service.serviceName,
+    usageBase: u.serviceSubscription.service.usageBase,
+    meterId: u.serviceSubscription.meterId,
+    subscriptionStartDate: isoDate(u.serviceSubscription.startDate),
+    subscriptionEndDate: isoDateOrNull(u.serviceSubscription.endDate),
+    quantity: numOrNull(u.quantity),
+    price: u.price as unknown as IPriceVersion,
+    openingValue: u.openingReading ? num(u.openingReading.readingValue) : null,
+    closingValue: u.closingReading ? num(u.closingReading.readingValue) : null,
+    billed: u.invoiceItems.length > 0,
+  })),
+});
+
+/** The period that follows `periodId` (starts the day after it ends). */
+async function nextPeriodOf(tx: Tx, periodId: string): Promise<string> {
+  const p = await tx.billingPeriod.findUniqueOrThrow({ where: { id: periodId }, select: { leaseId: true, endDate: true } });
+  const next = await tx.billingPeriod.findFirst({ where: { leaseId: p.leaseId, startDate: { gt: p.endDate } }, orderBy: { startDate: "asc" }, select: { id: true } });
+  if (!next) throw new ConflictError("The following period is missing", "NEXT_PERIOD_MISSING");
+  return next.id;
+}
+
 export class PrismaLifecycleRepository implements ILifecycleRepository {
   constructor(
     private readonly db: PrismaClient,
@@ -63,35 +107,30 @@ export class PrismaLifecycleRepository implements ILifecycleRepository {
   async load(propertyId: string, leaseId: string): Promise<ILifecycleContext | null> {
     const open = await this.billing.getOpenContext(propertyId, leaseId);
     if (!open) return null;
-    const p = await this.db.billingPeriod.findFirst({
-      where: { leaseId, status: "active" },
-      include: {
-        usages: {
-          orderBy: { createdAt: "asc" },
-          include: { openingReading: { select: { readingValue: true } }, serviceSubscription: { include: { service: { select: { serviceName: true, usageBase: true } } } } },
-        },
-      },
-    });
+    const [active, unresolved] = await Promise.all([
+      this.db.billingPeriod.findFirst({ where: { leaseId, status: "active" }, include: periodInclude }),
+      this.db.billingPeriod.findMany({ where: { leaseId, status: "unresolved" }, orderBy: { startDate: "asc" }, select: { id: true, startDate: true, endDate: true } }),
+    ]);
     return {
       ...open,
-      active: p && {
-        id: p.id,
-        startDate: isoDate(p.startDate),
-        endDate: isoDate(p.endDate),
-        rentAmount: num(p.rentAmount),
-        usages: p.usages.map((u) => ({
-          id: u.id,
-          subscriptionId: u.subscriptionId,
-          serviceName: u.serviceSubscription.service.serviceName,
-          usageBase: u.serviceSubscription.service.usageBase,
-          meterId: u.serviceSubscription.meterId,
-          subscriptionEndDate: isoDateOrNull(u.serviceSubscription.endDate),
-          quantity: numOrNull(u.quantity),
-          price: u.price as unknown as IPriceVersion,
-          openingValue: u.openingReading ? num(u.openingReading.readingValue) : null,
-        })),
-      },
+      active: active && toPeriod(active),
+      unresolved: unresolved.map((p) => ({ id: p.id, startDate: isoDate(p.startDate), endDate: isoDate(p.endDate) })),
     };
+  }
+
+  async findPeriod(propertyId: string, by: { id: string } | { leaseId: string; startDate: string }) {
+    const where = "id" in by ? { id: by.id, propertyId } : { propertyId, leaseId: by.leaseId, startDate: d(by.startDate) };
+    const p = await this.db.billingPeriod.findFirst({ where, include: periodInclude });
+    return p && toPeriod(p);
+  }
+
+  async duePeriods(day: string) {
+    const rows = await this.db.billingPeriod.findMany({
+      where: { status: "active", endDate: { lte: d(day) }, lease: { deletedAt: null, activatedAt: { not: null }, terminatedAt: null } },
+      orderBy: [{ endDate: "asc" }, { id: "asc" }],
+      select: { id: true, propertyId: true, leaseId: true, endDate: true },
+    });
+    return rows.map((r) => ({ periodId: r.id, propertyId: r.propertyId, leaseId: r.leaseId, endDate: isoDate(r.endDate) }));
   }
 
   async hasOverlap(unitId: string, start: string, end: string | null, excludeLeaseId: string) {
@@ -184,6 +223,38 @@ export class PrismaLifecycleRepository implements ILifecycleRepository {
           const periodId = await createPeriodTx(tx, plan.period);
           const invoiceId = await createInvoiceTx(tx, await toInvoice(tx, plan, plan.invoice, { new: periodId }));
           return { periodId, invoiceId };
+        }),
+      ...CONFLICT,
+    );
+  }
+
+  applyAutoClose(plan: IAutoClosePlan) {
+    return orConflict(
+      () =>
+        this.db.$transaction(async (tx) => {
+          await closePeriodTx(tx, plan.close.periodId, plan.close.endDate, plan.close.closings, "unresolved");
+          return { nextPeriodId: await createPeriodTx(tx, plan.next) };
+        }),
+      ...CONFLICT,
+    );
+  }
+
+  applyResolve(plan: IResolvePlan) {
+    return orConflict(
+      () =>
+        this.db.$transaction(async (tx) => {
+          await insertReadings(tx, plan.propertyId, plan.actor.accountId, plan.readings);
+          const done = await tx.billingPeriod.updateMany({ where: { id: plan.periodId, status: "unresolved" }, data: { status: "closed" } });
+          if (done.count === 0) throw new ConflictError("The period is already resolved", "PERIOD_RESOLVED");
+          for (const c of plan.closings) {
+            await tx.usage.update({ where: { id: c.usageId }, data: { closingReadingId: await readingIdAt(tx, c.meterId, c.on), quantity: c.quantity } });
+          }
+          for (const o of plan.openings) {
+            await tx.usage.update({ where: { id: o.usageId }, data: { openingReadingId: await readingIdAt(tx, o.meterId, o.on) } });
+          }
+          if (!plan.invoice) return { invoiceId: null };
+          const next = plan.invoice.period === "new" ? await nextPeriodOf(tx, plan.periodId) : undefined;
+          return { invoiceId: await createInvoiceTx(tx, await toInvoice(tx, plan, plan.invoice, { new: next, closed: plan.periodId })) };
         }),
       ...CONFLICT,
     );

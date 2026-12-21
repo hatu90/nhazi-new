@@ -5,7 +5,6 @@ import { formatMoney, todayIso } from "@/lib/format";
 import { useGet, useRole, useSend } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
 import type { AgreementTemplate, ManagedProperty, Paginated } from "@/lib/types";
-import { UnitMeters } from "@/components/unit-meters";
 import { Chips, DateInput, Field, NumberInput, Query, Section } from "@/components/ui";
 
 type Person = { key: number; name: string; yearOfBirth: string; phone: string };
@@ -55,7 +54,7 @@ function LeaseForm({ propertyId, unit }: { propertyId: string; unit: Unit }) {
             <DateInput value={startDate} onChange={setStartDate} />
           </Field>
           <Field label={t.endDate} hint={t.openEndedHint}>
-            <DateInput value={endDate} onChange={setEndDate} />
+            <DateInput value={endDate} onChange={setEndDate} clearable />
           </Field>
           {badDates ? <span className="error">{t.badDates}</span> : null}
           <Field label={`${t.rent} ${t.perMonth}`} hint={rent ? formatMoney(Number(rent)) : undefined}>
@@ -109,24 +108,17 @@ function LeaseForm({ propertyId, unit }: { propertyId: string; unit: Unit }) {
   );
 }
 
-/** An empty unit: its meters (for the move-in reading) and, for managers, the lease setup. */
+/** The lease setup of an empty unit. Services and opening readings come when the lease is started. */
 export default function NewLeasePage() {
   const { propertyId = "", unitId } = useParams();
-  const { canManage, canField } = useRole(propertyId);
+  const { canManage } = useRole(propertyId);
   const property = useGet<ManagedProperty>(`/api/admin/properties/${propertyId}`);
   const unit = property.data?.units.find((x) => x.id === unitId);
   return (
     <Page className="page-bg with-bar">
-      <Header title={unit ? `${canManage ? t.leaseSetup : t.units} · ${unit.name}` : t.leaseSetup} />
+      <Header title={unit ? `${t.leaseSetup} · ${unit.name}` : t.leaseSetup} />
       <Query query={property}>
-        {() =>
-          unit ? (
-            <>
-              <UnitMeters propertyId={propertyId} unitId={unit.id} canRead={canField} />
-              {canManage ? <LeaseForm propertyId={propertyId} unit={unit} /> : null}
-            </>
-          ) : null
-        }
+        {() => (unit && canManage ? <LeaseForm propertyId={propertyId} unit={unit} /> : null)}
       </Query>
     </Page>
   );

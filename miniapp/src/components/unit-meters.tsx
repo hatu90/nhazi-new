@@ -4,7 +4,7 @@ import { formatDateTime, todayIso } from "@/lib/format";
 import { useGet, useSend } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
 import type { Meter, Paginated, Reading } from "@/lib/types";
-import { DateInput, Empty, Field, FormSheet, Ico, NumberInput, Query, Row, Section } from "@/components/ui";
+import { DateInput, Empty, Field, FormSheet, Ico, NumberInput, Query, Row, Section, TimeInput } from "@/components/ui";
 
 function ReadingSheet({ path, title, onClose }: { path: string; title: string; onClose: () => void }) {
   const recent = useGet<Paginated<Reading>>(`${path}?pageSize=5`);
@@ -40,7 +40,7 @@ function ReadingSheet({ path, title, onClose }: { path: string; title: string; o
         <DateInput value={readOn} onChange={setReadOn} />
       </Field>
       <Field label={t.readTime}>
-        <DateInput type="time" value={time} onChange={setTime} />
+        <TimeInput value={time} onChange={setTime} />
       </Field>
       <Button
         fullWidth

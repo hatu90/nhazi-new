@@ -11,14 +11,16 @@ import HomePage from "@/pages/home";
 import InvoicePage from "@/pages/invoice";
 import InvoicesPage from "@/pages/invoices";
 import ItemsPage from "@/pages/items";
-import LeasePage from "@/pages/lease";
+import EditPropertyPage from "@/pages/edit-property";
+import BillingPeriodsPage from "@/pages/billing-periods";
+import TenantLeasePage from "@/pages/tenant-lease";
 import ManageLeasePage from "@/pages/manage-lease";
 import ManagePage from "@/pages/manage";
 import MetersPage from "@/pages/meters";
 import NewLeasePage from "@/pages/new-lease";
 import NewPropertyPage from "@/pages/new-property";
-import NewRequestPage from "@/pages/new-request";
 import NewUnitsPage from "@/pages/new-units";
+import PhotosPage from "@/pages/photos";
 import NotificationsPage from "@/pages/notifications";
 import PropertyPage from "@/pages/property";
 import RequestPage from "@/pages/request";
@@ -69,18 +71,20 @@ function Screens() {
         <Route path="/search" element={<SearchPage />} />
         <Route path="/search/:propertyId" element={<SearchPropertyPage />} />
         <Route path="/" element={signedInOnly(<HomePage />)} />
-        <Route path="/leases/:leaseId" element={signedInOnly(<LeasePage />)} />
+        <Route path="/leases/:leaseId" element={signedInOnly(<TenantLeasePage />)} />
+        <Route path="/leases/:leaseId/billing-periods" element={signedInOnly(<BillingPeriodsPage />)} />
         <Route path="/leases/:leaseId/invoices" element={signedInOnly(<InvoicesPage />)} />
         <Route path="/leases/:leaseId/invoices/:invoiceId" element={signedInOnly(<InvoicePage />)} />
         <Route path="/leases/:leaseId/requests" element={signedInOnly(<RequestsPage />)} />
-        <Route path="/leases/:leaseId/requests/new" element={signedInOnly(<NewRequestPage />)} />
         <Route path="/leases/:leaseId/requests/:requestId" element={signedInOnly(<RequestPage />)} />
         <Route path="/manage" element={signedInOnly(<ManagePage />)} />
         <Route path="/manage/new" element={signedInOnly(<NewPropertyPage />)} />
         <Route path="/manage/:propertyId" element={signedInOnly(<PropertyPage />)} />
+        <Route path="/manage/:propertyId/edit" element={signedInOnly(<EditPropertyPage />)} />
         <Route path="/manage/:propertyId/units/new" element={signedInOnly(<NewUnitsPage />)} />
         <Route path="/manage/:propertyId/units/:unitId/lease" element={signedInOnly(<NewLeasePage />)} />
         <Route path="/manage/:propertyId/leases/:leaseId" element={signedInOnly(<ManageLeasePage />)} />
+        <Route path="/manage/:propertyId/photos" element={signedInOnly(<PhotosPage />)} />
         <Route path="/manage/:propertyId/meters" element={signedInOnly(<MetersPage />)} />
         <Route path="/manage/:propertyId/items" element={signedInOnly(<ItemsPage />)} />
         <Route path="/manage/:propertyId/services" element={signedInOnly(<ServicesPage />)} />

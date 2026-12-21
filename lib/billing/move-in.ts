@@ -3,14 +3,14 @@
  * Pure (no I/O): the browser calculates it and sends the amounts as `overrides`, the server uses the same rules.
  * Meter services are billed in arrears and never appear here.
  */
-import { computeCost, resolvePriceVersion, suggestAmount, type IPriceVersion } from "./pricing";
+import { billedPeople, computeCost, resolvePriceVersion, suggestAmount, type IPriceVersion } from "./pricing";
 
 export interface IMoveInLease {
   startDate: string;
   depositAmount: number;
   rentVersions: { effectiveDate: string; amount: number }[];
   members: { joinedAt: string; leftAt: string | null }[];
-  subscriptions: { id: string; serviceId: string; serviceName: string; usageBase: "lease" | "device" | "member" | "meter"; quantity: number; startDate: string; endDate: string | null }[];
+  subscriptions: { id: string; serviceId: string; serviceName: string; usageBase: "lease" | "device" | "member" | "meter"; quantity: number; details: string | null; startDate: string; endDate: string | null }[];
 }
 export interface IMoveInLine {
   /** Matches the server's line keys: deposit · rent · service:<subscriptionId>. */
@@ -56,7 +56,7 @@ export function planMoveIn(lease: IMoveInLease, prices: Record<string, IPriceVer
     const from = max(start, subStart);
     const to = s.endDate ? min(end, s.endDate) : end;
     const quantity =
-      s.usageBase === "device" ? s.quantity : s.usageBase === "member" ? lease.members.filter((m) => shift(m.joinedAt) <= from && (m.leftAt === null || m.leftAt > from)).length : 1;
+      s.usageBase === "device" ? s.quantity : s.usageBase === "member" ? billedPeople(s, lease.members.filter((m) => shift(m.joinedAt) <= from && (m.leftAt === null || m.leftAt > from)).length) : 1;
     const calculated = computeCost(price.tiers, quantity).amount;
     lines.push({ key: `service:${s.id}`, kind: "service", title: `${s.serviceName} ${range(from, to)}`, amount: suggestAmount(calculated, from, to) });
   }

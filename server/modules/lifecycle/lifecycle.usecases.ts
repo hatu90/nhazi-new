@@ -1,9 +1,11 @@
 import { noNotifier, type INotifier } from "../notification/notification.publisher";
+import type { ICloseContext } from "@/lib/billing/close";
 import { addDays, meterQuantity, resolvePriceVersion, suggestAmount, usageCost } from "@/lib/billing/pricing";
 import type { IPropertyScope } from "@/server/shared/actor";
 import { ConflictError, NotFoundError, ValidationError } from "@/server/shared/errors";
 import type { IUseCase } from "@/server/shared/usecase";
 import { ROLES, type AccessPolicy } from "../access/access.policy";
+import { billedPeople } from "@/lib/billing/pricing";
 import { headcountOn, planUsages, type IPlannedUsage, type IReadingAt } from "../billing/billing.plan";
 import type { IBillingRepository, INewPeriod } from "../billing/billing.repository";
 import { withCosts } from "../billing/billing.usecases";
@@ -35,7 +37,7 @@ const min = (a: string, b: string) => (a < b ? a : b);
 const max = (a: string, b: string) => (a > b ? a : b);
 const dmy = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
-abstract class Base {
+export abstract class Base {
   constructor(
     protected readonly life: ILifecycleRepository,
     protected readonly billing: IBillingRepository,
@@ -61,6 +63,11 @@ abstract class Base {
     if (end < start) throw invalid(field, `Must be on/after ${start}`);
     const le = this.leaseEnd(ctx);
     if (le && end > le) throw invalid(field, `The lease ends on ${le}`);
+  }
+  /** While an ended period waits for its readings nothing else may be closed: the next one has no opening readings and no invoice yet. */
+  protected assertResolved(ctx: ILifecycleContext) {
+    const p = ctx.unresolved[0];
+    if (p) throw new ConflictError(`Resolve the billing period ${dmy(p.startDate)} - ${dmy(p.endDate)} first`, "PERIOD_UNRESOLVED");
   }
   /** Readings may only be given for meters the lease subscribes to, once each. */
   protected checkReadings(ctx: ILifecycleContext, readings: IReadingInput[]) {
@@ -98,9 +105,11 @@ abstract class Base {
       const on = addDays(min(endDate, u.subscriptionEndDate ?? endDate), 1);
       const reading = await at(u.meterId, on);
       if (!reading) throw new ConflictError(`${u.serviceName} needs a meter reading on ${on}`, "MISSING_READING");
+      // Never assume 0: that would bill everything the meter has ever counted.
+      if (u.openingValue === null) throw new ConflictError(`${u.serviceName} has no opening reading`, "MISSING_READING");
       let quantity: number;
       try {
-        quantity = meterQuantity(u.openingValue ?? 0, reading.value);
+        quantity = meterQuantity(u.openingValue, reading.value);
       } catch {
         throw new ConflictError(`${u.serviceName}: the reading on ${on} is lower than the opening reading`, "READING_ORDER");
       }
@@ -217,6 +226,50 @@ export class ClosePeriodUseCase extends Base implements IUseCase<IClosePeriodCom
     return { title: plan.invoice?.title ?? null, dueDate: plan.invoice?.dueDate ?? null, items: items.map((i) => ({ kind: i.kind, title: i.title, amount: i.amount })), total: items.reduce((t, i) => t + i.amount, 0) };
   }
 
+  /** What the browser needs to calculate the invoice itself (lib/billing/close). */
+  async context(s: IPropertyScope & { periodId: string }): Promise<ICloseContext> {
+    await this.manage(s);
+    return this.contextRun(s.propertyId, s.periodId);
+  }
+  async contextRun(propertyId: string, periodId: string): Promise<ICloseContext> {
+    const { leaseId, ctx, active } = await this.running(propertyId, periodId);
+    const meters = await Promise.all(
+      active.usages
+        .filter((u): u is typeof u & { meterId: string } => u.usageBase === "meter" && !!u.meterId)
+        .map(async (u) => ({
+          meterId: u.meterId,
+          subscriptionId: u.subscriptionId,
+          serviceName: u.serviceName,
+          price: u.price,
+          openingValue: u.openingValue,
+          subscriptionEndDate: u.subscriptionEndDate,
+          finalReading: u.subscriptionEndDate ? ((await this.life.findReading(u.meterId, addDays(u.subscriptionEndDate, 1)))?.value ?? null) : null,
+        })),
+    );
+    const billed = await this.life.billedLines(propertyId, leaseId, active.id);
+    return {
+      startDate: active.startDate,
+      endDate: active.endDate,
+      leaseEnd: this.leaseEnd(ctx),
+      rentVersions: ctx.lease.rentVersions,
+      members: ctx.members,
+      subscriptions: ctx.subscriptions.map(({ id, quantity, details, startDate, endDate, service }) => ({ id, serviceName: service.name, usageBase: service.usageBase, quantity, details, startDate, endDate, prices: service.prices })),
+      meters,
+      billed: billed.filter((b) => b.role !== "deposit").map(({ role, subscriptionId, title, window, amount }) => ({ role, subscriptionId, title, window, amount })),
+    };
+  }
+
+  /** The running period, if it may be closed. */
+  private async running(propertyId: string, periodId: string) {
+    const leaseId = await this.life.leaseOfPeriod(propertyId, periodId);
+    if (!leaseId) throw new NotFoundError("Billing period");
+    const ctx = await this.load(propertyId, leaseId);
+    const active = ctx.active;
+    if (!active || active.id !== periodId) throw new ConflictError("The period is already closed", "PERIOD_CLOSED");
+    this.assertResolved(ctx);
+    return { leaseId, ctx, active };
+  }
+
   /** The close itself, without the authorisation: the landlord and the tenant entry points have already checked who may do it. */
   async run(c: IClosePeriodCommand): Promise<IClosePeriodResponse> {
     const { active, base, close, next, invoice } = await this.plan(c);
@@ -240,11 +293,7 @@ export class ClosePeriodUseCase extends Base implements IUseCase<IClosePeriodCom
     // Closing readings are taken now, whatever the period's last day: they are stored at this moment, not on the boundary date.
     const now = new Date().toISOString();
     const c = { ...command, readings: command.readings.map((r): IReadingInput => ({ ...r, readAt: (r as IReadingInput).readAt ?? now })) };
-    const leaseId = await this.life.leaseOfPeriod(c.propertyId, c.periodId);
-    if (!leaseId) throw new NotFoundError("Billing period");
-    const ctx = await this.load(c.propertyId, leaseId);
-    const active = ctx.active;
-    if (!active || active.id !== c.periodId) throw new ConflictError("The period is already closed", "PERIOD_CLOSED");
+    const { leaseId, ctx, active } = await this.running(c.propertyId, c.periodId);
 
     const endDate = c.endDate ?? active.endDate;
     this.checkRange(ctx, active.startDate, endDate, "endDate");
@@ -331,6 +380,7 @@ export class CloseLeaseUseCase extends Base implements IUseCase<ICloseLeaseComma
     const t = c.terminatedAt;
     if (t < ctx.lease.startDate) throw invalid("terminatedAt", `Must be on/after ${ctx.lease.startDate}`);
     if (ctx.lease.lastMemberJoinedAt && t < ctx.lease.lastMemberJoinedAt) throw invalid("terminatedAt", `A member joined on ${ctx.lease.lastMemberJoinedAt}`);
+    this.assertResolved(ctx);
     this.checkReadings(ctx, c.readings);
 
     const active = ctx.active;
@@ -446,7 +496,7 @@ export class AddSubscriptionUseCase extends Base implements IUseCase<IAddSubscri
         if (c.reading !== undefined) readings = [{ meterId: c.meterId, on: from, value: c.reading }];
         usage = { periodId: active.id, opening: { meterId: c.meterId, on: from }, quantity: null, price };
       } else {
-        const quantity = service.usageBase === "device" ? c.quantity : service.usageBase === "member" ? headcountOn(ctx.members, from) : 1;
+        const quantity = service.usageBase === "device" ? c.quantity : service.usageBase === "member" ? billedPeople({ quantity: c.quantity, details: c.details ?? null }, headcountOn(ctx.members, from)) : 1;
         usage = { periodId: active.id, opening: null, quantity, price };
         const calculated = usageCost({ quantity, price }).amount;
         const amount = c.amount ?? suggestAmount(calculated, from, to);

@@ -56,7 +56,7 @@ export function Attention({ periods }: { periods: Dashboard["management"]["perio
               key: p.id,
               icon: "zi-calendar",
               tone: "warning" as const,
-              title: `${t.closePeriod} · ${p.unitName}`,
+              title: `${p.status === "unresolved" ? t.addReadings : t.closePeriod} · ${p.unitName}`,
               detail: `${p.propertyName} · ${formatDate(p.endDate)}`,
               onClick: () => navigate(`/manage/${p.propertyId}/leases/${p.leaseId}`),
             }))}

@@ -165,6 +165,16 @@ export class PrismaNotificationRepository implements INotificationRepository {
     });
     return rows.map((r) => ({ id: r.id, endDate: isoDate(r.endDate) }));
   }
+  async unresolvedPeriods(limit: number, afterId?: string) {
+    const rows = await this.db.billingPeriod.findMany({
+      where: { status: "unresolved", lease: { deletedAt: null } },
+      select: { id: true, endDate: true },
+      orderBy: { id: "asc" },
+      take: limit,
+      ...(afterId && { cursor: { id: afterId }, skip: 1 }),
+    });
+    return rows.map((r) => ({ id: r.id, endDate: isoDate(r.endDate) }));
+  }
   async overdueInvoices(today: string, limit: number, afterId?: string) {
     const rows = await this.db.invoice.findMany({
       where: { deletedAt: null, status: { in: ["pending", "partial"] }, dueDate: { lt: new Date(today) }, lease: { deletedAt: null } },

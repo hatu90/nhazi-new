@@ -6,7 +6,7 @@ import { idSchema, isoDateSchema, vndSchema, type ServiceUsageBase } from "@/ser
 
 export const billingPeriodListQuerySchema = paginationQuerySchema.extend({
   leaseId: idSchema.optional(),
-  status: z.enum(["active", "closed"]).optional(),
+  status: z.enum(["active", "closed", "unresolved"]).optional(),
 });
 export type IBillingPeriodListQuery = z.infer<typeof billingPeriodListQuerySchema>;
 
@@ -34,11 +34,14 @@ export interface IPeriodScope extends IPropertyScope {
 }
 
 // ── responses ───────────────────────────────────────────────────────────────────────
+/** `unresolved` = ended, the next period is open, but nothing has been invoiced yet (meter readings may be missing). */
+export type BillingPeriodStatus = "active" | "closed" | "unresolved";
+
 export interface IBillingPeriodResponse {
   id: string;
   leaseId: string;
   unitName: string;
-  status: "active" | "closed";
+  status: BillingPeriodStatus;
   startDate: string;
   endDate: string;
   rentAmount: number;

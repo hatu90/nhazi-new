@@ -9,6 +9,7 @@ import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { useState } from "react";
 import { ClosePeriodFields, useClosePeriodForm } from "@/client/billing/close-period-form";
+import { ResolvePeriodDialog } from "@/client/billing/resolve-period-dialog";
 import { MonthChart } from "../billing/month-chart";
 import { formatDate, formatMoney } from "@/client/lib/format";
 import { useGet } from "@/client/lib/hooks";
@@ -24,6 +25,8 @@ export function LeaseOverviewPage() {
   const { lease: l, apiPath, to } = useLease();
   const billing = useGet<IMyBillingResponse>(apiPath("/billing"));
   const [closing, setClosing] = useState(false);
+  const [resolving, setResolving] = useState(false);
+  const unresolved = billing.data?.unresolved;
   const closeForm = useClosePeriodForm({ path: apiPath("/billing/close"), invalidate: ["/api/lease", "/api/me"], period: billing.data?.current ?? undefined, meters: billing.data?.current?.meters, open: closing, onDone: () => setClosing(false) });
 
   return (
@@ -40,6 +43,14 @@ export function LeaseOverviewPage() {
           ]} />
         </Section>
 
+        {unresolved && (
+          <Section title={t("unresolvedPeriod")}>
+            <Text size="sm">{formatDate(unresolved.startDate)} → {formatDate(unresolved.endDate)}</Text>
+            <HStack><Button variant="primary" label={d("addReadings")} onClick={() => setResolving(true)} /></HStack>
+            <ResolvePeriodDialog path={apiPath("/billing/resolve")} invalidate={["/api/lease", "/api/me"]} open={resolving} onClose={() => setResolving(false)} />
+          </Section>
+        )}
+
         <Section title={t("currentPeriod")}>
           {billing.isPending ? <Text color="secondary" size="sm">{c("loading")}…</Text> : billing.error ? <ErrorBox error={billing.error} retry={() => void billing.refetch()} /> : !billing.data.current ? (
             <Text color="secondary" size="sm">{l.status === "draft" ? t("billingNotStarted") : t("noPeriodRunning")}</Text>
@@ -50,7 +61,7 @@ export function LeaseOverviewPage() {
                 [t("rent"), formatMoney(billing.data.current.rentAmount)],
                 [t("services"), billing.data.current.services.map((s) => s.serviceName).join(", ") || c("none")],
               ]} />
-              {l.status === "active" && <HStack><Button variant="primary" label={t("closeBilling")} onClick={() => setClosing(true)} /></HStack>}
+              {l.status === "active" && !unresolved && <HStack><Button variant="primary" label={t("closeBilling")} onClick={() => setClosing(true)} /></HStack>}
               <Modal open={closing} onClose={() => setClosing(false)}>
                 <form noValidate onSubmit={closeForm.submit} className="flex min-h-0 flex-1 flex-col">
                   <Layout

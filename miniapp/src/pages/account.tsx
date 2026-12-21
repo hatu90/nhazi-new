@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { useGet, useMe, useSend, useUnread } from "@/lib/hooks";
 import { currentLocale, setLocale, t, type Locale } from "@/lib/i18n";
 import type { Paginated, PropertyAddress } from "@/lib/types";
-import { Badge, FormSheet, Ico, initial, Query } from "@/components/ui";
+import { Badge, FormSheet, Ico, initial, Query, useScrollUnlock } from "@/components/ui";
 
 function NameSheet({ current, onClose }: { current: string; onClose: () => void }) {
   const [name, setName] = useState(current);
@@ -23,6 +23,7 @@ function NameSheet({ current, onClose }: { current: string; onClose: () => void 
 const LANGUAGES: Record<Locale, string> = { vi: "Tiếng Việt", en: "English" };
 
 function LanguageSheet({ onClose }: { onClose: () => void }) {
+  useScrollUnlock();
   return (
     <Sheet visible onClose={onClose} title={t.language} autoHeight mask handler swipeToClose>
       <List>

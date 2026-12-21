@@ -6,7 +6,7 @@ import { useEnum } from "@/client/lib/use-enum";
 const statusVariant: Record<string, BadgeVariant> = {
   active: "success", paid: "success", confirmed: "success", resolved: "success", accepted: "success",
   upcoming: "info", open: "info",
-  in_progress: "warning", partial: "warning", pending: "warning", high: "warning",
+  in_progress: "warning", unresolved: "warning", partial: "warning", pending: "warning", high: "warning",
   rejected: "error", declined: "error", urgent: "error", overdue: "error",
 };
 export function StatusBadge({ status }: { status: string }) {

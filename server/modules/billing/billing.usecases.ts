@@ -84,7 +84,7 @@ export class UpdateUsageUseCase extends Base implements IUseCase<IUpdateUsageCom
     const u = await this.billing.findUsage(c.propertyId, c.periodId, c.usageId);
     if (!u) throw new NotFoundError("Usage");
     if (u.usageBase === "meter") throw invalid("quantity", "Meter usage comes from the readings");
-    if (u.periodStatus === "closed") throw new ConflictError("The period is closed", "PERIOD_CLOSED");
+    if (u.periodStatus !== "active") throw new ConflictError("The period is closed", "PERIOD_CLOSED");
     if (u.billed) throw new ConflictError("The usage is already on an invoice", "USAGE_BILLED");
     await this.billing.setUsageQuantity(c.usageId, c.quantity);
     return this.detail(c.propertyId, c.periodId);

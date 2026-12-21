@@ -5,6 +5,9 @@ import type { IUseCase } from "@/server/shared/usecase";
 import type { ILifecycleRepository } from "../lifecycle/lifecycle.repository";
 import type { ICloseMyPeriodPayload } from "../lifecycle/lifecycle.schema";
 import type { ClosePeriodUseCase } from "../lifecycle/lifecycle.usecases";
+import { nextPeriodEnd } from "../billing/billing.plan";
+import type { IBillingRepository } from "../billing/billing.repository";
+import type { IBillingPeriodListResponse } from "../billing/billing.schema";
 import { resolveLeaseStatus, resolveRent, today } from "./lease.rules";
 import type { ILeaseDetailRecord, ILeaseRepository, ILeaseSummaryRecord } from "./lease.repository";
 import type {
@@ -17,6 +20,7 @@ import type {
   ILeaseSummaryResponse,
   ICloseMyPeriodResponse,
   IMyBillingResponse,
+  IMyPeriodListQuery,
 } from "./lease.schema";
 
 const toSummary = (r: ILeaseSummaryRecord, on: string): ILeaseSummaryResponse => {
@@ -102,14 +106,17 @@ export class GetMyInvoiceUseCase implements IUseCase<{ actor: IActor; leaseId: s
   }
 }
 
-const BREAKDOWN_MONTHS = 5;
+/** Every billing period of the tenant's lease, newest first. */
+export class ListMyBillingPeriodsUseCase implements IUseCase<{ actor: IActor; leaseId: string; query: IMyPeriodListQuery }, IBillingPeriodListResponse> {
+  constructor(private readonly leases: ILeaseRepository, private readonly billing: IBillingRepository) {}
+  async execute({ actor, leaseId, query }: { actor: IActor; leaseId: string; query: IMyPeriodListQuery }) {
+    const lease = await this.leases.findByTenant(actor.accountId, leaseId);
+    if (!lease) throw new NotFoundError("Lease");
+    return this.billing.list(lease.propertyId, { ...query, leaseId });
+  }
+}
 
-/** Same day of the next month (clamped to its last day). */
-const addMonth = (date: string) => {
-  const [y, m, d] = date.split("-").map(Number);
-  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(y, m, Math.min(d, last))).toISOString().slice(0, 10);
-};
+const BREAKDOWN_MONTHS = 5;
 
 /** The running period (with the meters to read) and the invoice split of the latest periods. */
 export class GetMyBillingUseCase implements IUseCase<{ actor: IActor; leaseId: string }, IMyBillingResponse> {
@@ -119,7 +126,9 @@ export class GetMyBillingUseCase implements IUseCase<{ actor: IActor; leaseId: s
     if (!lease) throw new NotFoundError("Lease");
     const [ctx, months] = await Promise.all([this.life.load(lease.propertyId, leaseId), this.leases.monthBreakdown(leaseId, BREAKDOWN_MONTHS, today())]);
     const a = ctx?.active ?? null;
+    const u = ctx?.unresolved[0] ?? null;
     return {
+      unresolved: u,
       current: a && {
         id: a.id,
         startDate: a.startDate,
@@ -144,19 +153,27 @@ export class CloseMyPeriodUseCase implements IUseCase<{ actor: IActor; leaseId: 
     const r = await this.closer.run(cmd);
     return { closedPeriodId: r.period.id, nextPeriodId: r.next?.id ?? null, invoiceId: r.invoice?.id ?? null };
   }
+  /** What the browser needs to calculate the invoice itself. */
+  async context(actor: IActor, leaseId: string) {
+    const { propertyId, active } = await this.running(actor, leaseId);
+    return this.closer.contextRun(propertyId, active.id);
+  }
+  private async running(actor: IActor, leaseId: string) {
+    const lease = await this.leases.findByTenant(actor.accountId, leaseId);
+    if (!lease) throw new NotFoundError("Lease");
+    const active = (await this.life.load(lease.propertyId, leaseId))?.active;
+    if (!active) throw new ConflictError("There is no running billing period", "NO_ACTIVE_PERIOD");
+    return { lease, propertyId: lease.propertyId, active };
+  }
   /** The invoice closing would issue, nothing written. */
   async preview({ actor, leaseId, payload }: { actor: IActor; leaseId: string; payload: ICloseMyPeriodPayload }) {
     return this.closer.previewRun(await this.command(actor, leaseId, payload));
   }
   private async command(actor: IActor, leaseId: string, payload: ICloseMyPeriodPayload) {
-    const lease = await this.leases.findByTenant(actor.accountId, leaseId);
-    if (!lease) throw new NotFoundError("Lease");
-    const active = (await this.life.load(lease.propertyId, leaseId))?.active;
-    if (!active) throw new ConflictError("There is no running billing period", "NO_ACTIVE_PERIOD");
+    const { lease, active } = await this.running(actor, leaseId);
     const endDate = payload.endDate ?? active.endDate;
     const leaseEnd = lease.terminatedAt ?? lease.endDate;
-    let nextEnd = addDays(addMonth(addDays(endDate, 1)), -1);
-    if (leaseEnd && nextEnd > leaseEnd) nextEnd = leaseEnd;
+    const nextEnd = nextPeriodEnd(addDays(endDate, 1), leaseEnd);
     return { actor, propertyId: lease.propertyId, periodId: active.id, endDate, readings: payload.readings, next: { endDate: nextEnd }, overrides: {}, extraItems: [] };
   }
 }

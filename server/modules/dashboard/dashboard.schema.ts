@@ -1,8 +1,9 @@
 /** Home dashboard of an account: what it manages as a property member, and what it rents as a tenant. Dates are ISO `YYYY-MM-DD`. */
 
-/** A running billing period whose end date has arrived (today >= endDate) but is not closed yet. */
+/** A period that needs action: `unresolved`, or still running although its end date has arrived. */
 export interface IDuePeriod {
   id: string;
+  status: "active" | "unresolved";
   propertyId: string;
   propertyName: string;
   leaseId: string;
@@ -82,6 +83,8 @@ export interface IRental {
   unpaid: { count: number; amount: number; overdue: boolean; next: { invoiceId: string; dueDate: string } | null };
   /** reported, not confirmed yet */
   awaitingAmount: number;
+  /** billing periods over or unresolved, as in `periodsToClose` */
+  periodsToClose: number;
   /** the running billing period */
   period: { startDate: string; endDate: string } | null;
 }

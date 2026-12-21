@@ -1,23 +1,17 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ClosePeriodSheet } from "@/components/close-period-sheet";
+import { ResolvePeriodSheet } from "@/components/resolve-period-sheet";
 import { daysUntil, dueLabel, Meter } from "@/components/home/shared";
 import { formatDate, formatMoney } from "@/lib/format";
+import { useGet } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
-import type { Lease, Rental } from "@/lib/types";
-import { Ico, Row, Section, StatusBadge } from "@/components/ui";
+import type { Lease, MyBilling, Rental } from "@/lib/types";
+import { FormSheet, Ico, Query, Row, Section, StatusBadge } from "@/components/ui";
 
-/** How far the running period is, or when the lease starts. */
-function Period({ lease, period }: { lease: Lease; period: Rental["period"] }) {
-  const upcoming = lease.status === "upcoming";
-  if (upcoming || !period) {
-    return (
-      <div className="meter-block">
-        <div className="meter-head">
-          <span>{upcoming ? t.startDate : t.billingPeriod}</span>
-          <b>{upcoming ? formatDate(lease.startDate) : "—"}</b>
-        </div>
-      </div>
-    );
-  }
+/** How far the running period is, when there is one. */
+function Period({ period }: { period: Rental["period"] }) {
+  if (!period) return null;
   const left = daysUntil(period.endDate);
   const length = left - daysUntil(period.startDate);
   return (
@@ -33,81 +27,98 @@ function Period({ lease, period }: { lease: Lease; period: Rental["period"] }) {
   );
 }
 
-/** A home: where it is, what is owed, when the next bill comes, and what one does about it. */
+/** The sheet for the period that is due: an older one still waiting for readings goes first. */
+function CloseDuePeriod({ leaseId, onClose }: { leaseId: string; onClose: () => void }) {
+  const path = `/api/lease/${leaseId}/billing`;
+  const billing = useGet<MyBilling>(path);
+  const unresolved = billing.data?.unresolved;
+  const current = billing.data?.current;
+  if (unresolved) return <ResolvePeriodSheet path={`${path}/resolve`} onClose={onClose} />;
+  if (current) return <ClosePeriodSheet path={`${path}/close`} period={current} meters={current.meters} onClose={onClose} />;
+  return (
+    <FormSheet title={t.closePeriod} onClose={onClose}>
+      <Query query={billing}>{() => <div className="muted">{t.noPeriod}</div>}</Query>
+    </FormSheet>
+  );
+}
+
+/** A home, laid out like a managed property: its terms, the period, then what is owed and what is to be closed. Each figure leads to its list. */
 function RentalCard({ lease, rental }: { lease: Lease; rental: Rental | undefined }) {
   const navigate = useNavigate();
+  const [closing, setClosing] = useState(false);
   const base = `/leases/${lease.id}`;
-  const actions = [
-    { icon: "zi-note", label: t.invoices, to: `${base}/invoices` },
-    { icon: "zi-chat", label: t.requests, to: `${base}/requests` },
-    { icon: "zi-plus-circle", label: t.newRequest, to: `${base}/requests/new` },
+  const facts = [
+    { label: t.rent, value: `${formatMoney(lease.currentRent)}${t.perMonth}` },
+    { label: t.deposit, value: formatMoney(lease.depositAmount) },
+    { label: t.startDate, value: formatDate(lease.startDate) },
+    { label: t.endDate, value: formatDate(lease.endDate) },
+    ...(rental
+      ? [
+          { label: t.floor, value: rental.floor },
+          { label: t.area, value: `${rental.area} m²` },
+        ]
+      : []),
   ];
   const unpaid = rental?.unpaid;
+  // One bill opens directly; otherwise the list.
+  const bill = unpaid?.count === 1 && unpaid.next ? `${base}/invoices/${unpaid.next.invoiceId}` : `${base}/invoices`;
   return (
-    <div className="card entity">
-      <button type="button" className="entity-head" onClick={() => navigate(base)}>
-        <span className="entity-avatar">
-          <Ico name="zi-home" size={22} />
-        </span>
-        <span className="grow">
-          <span className="entity-title">{lease.propertyName}</span>
-          <span className="entity-sub">{rental?.address}</span>
-        </span>
-        {lease.status === "active" ? <Ico name="zi-chevron-right" /> : <StatusBadge status={lease.status} />}
-      </button>
-      <div className="tags">
-        <span className="tag tag-strong">{lease.unitName}</span>
-        {rental ? (
-          <>
-            <span className="tag">
-              {t.floor} {rental.floor}
-            </span>
-            <span className="tag">{rental.area} m²</span>
-          </>
-        ) : null}
-        <span className="tag">
-          {formatMoney(lease.currentRent)}
-          {t.perMonth}
-        </span>
-      </div>
-      {unpaid ? (
-        <button
-          type="button"
-          className="due"
-          data-tone={unpaid.overdue ? "danger" : unpaid.count ? "primary" : "success"}
-          // One bill opens directly; otherwise the list.
-          onClick={() => navigate(unpaid.count === 1 && unpaid.next ? `${base}/invoices/${unpaid.next.invoiceId}` : `${base}/invoices`)}
-        >
+    <>
+      <div className="card entity">
+        <button type="button" className="entity-head" onClick={() => navigate(base)}>
+          <span className="entity-avatar">
+            <Ico name="zi-file" size={22} />
+          </span>
           <span className="grow">
-            <span className="due-label">
-              {t.outstandingInvoices}
-              {unpaid.count ? ` · ${unpaid.count}` : ""}
+            <span className="entity-title">
+              {lease.unitName} · {lease.propertyName}
             </span>
-            <span className="due-amount">{unpaid.count ? formatMoney(unpaid.amount) : rental?.awaitingAmount ? formatMoney(0) : t.allPaid}</span>
-            {unpaid.next ? <span className="due-when">{dueLabel(unpaid.next.dueDate)}</span> : null}
+            <span className="entity-sub">{rental?.address}</span>
           </span>
-          <span className="due-go">
-            <Ico name={unpaid.count ? "zi-chevron-right" : "zi-check"} size={20} />
-          </span>
+          {lease.status === "active" ? <Ico name="zi-chevron-right" /> : <StatusBadge status={lease.status} />}
         </button>
-      ) : null}
-      {rental?.awaitingAmount ? (
-        <div className="note">
-          <Ico name="zi-clock-1" />
-          <span className="grow">{t.unconfirmedPayments}</span>
-          <b>{formatMoney(rental.awaitingAmount)}</b>
-        </div>
-      ) : null}
-      <Period lease={lease} period={rental?.period ?? null} />
-      <div className="entity-actions">
-        {actions.map((action) => (
-          <button key={action.to} type="button" onClick={() => navigate(action.to)}>
-            <Ico name={action.icon} size={20} />
-            <span>{action.label}</span>
+        <dl className="lease-facts">
+          {facts.map((fact) => (
+            <div key={fact.label}>
+              <dt>{fact.label}</dt>
+              <dd>{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <Period period={rental?.period ?? null} />
+        <div className="figures lease-figures">
+          <button type="button" data-tone={unpaid?.overdue ? "danger" : undefined} onClick={() => navigate(bill)}>
+            <b>{unpaid?.count ?? 0}</b>
+            <span>{t.outstandingInvoices}</span>
+            {unpaid?.next ? (
+              <>
+                <strong>{formatMoney(unpaid.amount)}</strong>
+                <span>{dueLabel(unpaid.next.dueDate)}</span>
+              </>
+            ) : null}
           </button>
-        ))}
+          <button type="button" data-tone={rental?.periodsToClose ? "warning" : undefined} onClick={() => navigate(`${base}/billing-periods`)}>
+            <b>{rental?.periodsToClose ?? 0}</b>
+            <span>{t.periodsToClose}</span>
+          </button>
+        </div>
+        {rental?.awaitingAmount ? (
+          <div className="lease-awaiting">
+            <Ico name="zi-clock-1" />
+            <span className="grow">{t.unconfirmedPayments}</span>
+            <b>{formatMoney(rental.awaitingAmount)}</b>
+          </div>
+        ) : null}
+        {rental?.periodsToClose ? (
+          <button type="button" className="lease-close" onClick={() => setClosing(true)}>
+            <Ico name="zi-calendar" size={18} />
+            {t.closePeriod}
+          </button>
+        ) : null}
       </div>
-    </div>
+      {/* Outside the card, whose button styles would reach into the sheet. */}
+      {closing ? <CloseDuePeriod leaseId={lease.id} onClose={() => setClosing(false)} /> : null}
+    </>
   );
 }
 

@@ -10,7 +10,7 @@ import { Badge, Ico, initial, Query, Section } from "@/components/ui";
 export default function PropertyPage() {
   const { propertyId = "" } = useParams();
   const navigate = useNavigate();
-  const { name, canManage, canField } = useRole(propertyId);
+  const { name, canManage } = useRole(propertyId);
   const base = `/api/admin/properties/${propertyId}`;
   const property = useGet<ManagedProperty>(base);
   const stats = useGet<PropertyStats>(`${base}/stats`).data;
@@ -18,6 +18,8 @@ export default function PropertyPage() {
   const chevron = <Ico name="zi-chevron-right" />;
   const openRequests = stats ? stats.requests.maintenanceOpen + stats.requests.closeLeaseOpen : 0;
   const links = [
+    ...(canManage ? [{ to: "edit", label: t.editProperty, icon: "zi-edit", count: 0 }] : []),
+    { to: "photos", label: t.photos, icon: "zi-photo", count: 0 },
     { to: "services", label: t.services, icon: "zi-list-1", count: 0 },
     { to: "meters", label: t.meterList, icon: "zi-clock-1", count: 0 },
     { to: "items", label: t.items, icon: "zi-more-grid", count: 0 },
@@ -40,7 +42,9 @@ export default function PropertyPage() {
         {(p) => (
           <>
             <div className="profile">
-              <Avatar size={64}>{initial(p.name)}</Avatar>
+              <Avatar size={64} src={p.imageUrls[Math.max(p.images.indexOf(p.headerImage ?? ""), 0)]}>
+                {initial(p.name)}
+              </Avatar>
               <div className="grow">
                 <h2>{p.name}</h2>
                 <div className="muted">{[p.street, p.ward.name, p.province.name].join(", ")}</div>
@@ -83,7 +87,7 @@ export default function PropertyPage() {
                 ))}
             </List>
 
-            <UnitList propertyId={propertyId} units={p.units} canManage={canManage} canField={canField} />
+            <UnitList propertyId={propertyId} units={p.units} canManage={canManage} />
           </>
         )}
       </Query>

@@ -31,7 +31,7 @@ function Urgent({ data }: { data: Dashboard["management"] }) {
             <Row
               key={p.id}
               title={`${p.propertyName} · ${p.unitName}`}
-              detail={`${t.endsOn} ${formatDate(p.endDate)}`}
+              detail={`${t.endsOn} ${formatDate(p.endDate)}${p.status === "unresolved" ? ` · ${t.status.unresolved}` : ""}`}
               onClick={() => navigate(`/manage/${p.propertyId}/leases/${p.leaseId}`)}
             />
           ))}

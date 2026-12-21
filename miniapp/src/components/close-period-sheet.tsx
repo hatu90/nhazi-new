@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { planClose, type ICloseContext } from "@billing/close";
 import { Button } from "zmp-ui";
 import { api } from "@/lib/api";
 import { addDays, formatDate, formatMoney, monthEnd, todayIso } from "@/lib/format";
 import { useSend } from "@/lib/hooks";
 import { errorText, invoiceTitle, t } from "@/lib/i18n";
-import type { InvoicePreview, MeterToRead } from "@/lib/types";
+import type { MeterToRead } from "@/lib/types";
 import { DateInput, Field, FormSheet, NumberInput } from "@/components/ui";
 
 /**
- * Close the running billing period with the meter readings and open the next one, previewing the invoice first.
+ * Close the running billing period with the meter readings and open the next one, showing the invoice first.
  * Shared by the tenant (the next period is a month) and the landlord (`askNextEnd`: they choose where it ends).
  */
 export function ClosePeriodSheet({
@@ -20,7 +21,7 @@ export function ClosePeriodSheet({
   askNextEnd,
   onClose,
 }: {
-  /** The close endpoint; `${path}/preview` computes the invoice without writing. */
+  /** The close endpoint: GET = what the invoice is calculated from, POST = close. */
   path: string;
   title?: string;
   period: { startDate: string; endDate: string };
@@ -41,12 +42,13 @@ export function ClosePeriodSheet({
     readings: meters.map((m) => ({ meterId: m.meterId, value: Number(values[m.meterId]) })),
     ...(askNextEnd ? { next: { endDate: nextEnd } } : {}),
   };
-  const preview = useQuery({
-    queryKey: [`${path}/preview`, body],
-    queryFn: () => api<InvoicePreview>(`${path}/preview`, { method: "POST", body }),
-    enabled: ready,
-    retry: false,
-  });
+  // fresh every time the sheet opens: the period it was loaded for may since have been closed
+  const context = useQuery({ queryKey: [path], queryFn: () => api<ICloseContext>(path), gcTime: 0 });
+  const invoice =
+    ready && context.data
+      ? planClose(context.data, { endDate, nextEnd: askNextEnd ? nextEnd : undefined, readings: Object.fromEntries(meters.map((m) => [m.meterId, Number(values[m.meterId])])) })
+      : null;
+  const failed = context.error ?? invoice?.error;
 
   return (
     <FormSheet title={title ?? t.closePeriod} onClose={onClose}>
@@ -76,31 +78,31 @@ export function ClosePeriodSheet({
 
       <div className="preview">
         <div className="field-label">{t.invoicePreview}</div>
-        {!ready ? (
+        {failed ? (
+          <div className="error">{errorText(failed)}</div>
+        ) : !ready ? (
           <div className="muted">{t.enterReadings}</div>
-        ) : preview.error ? (
-          <div className="error">{errorText(preview.error)}</div>
-        ) : !preview.data ? (
+        ) : !invoice ? (
           <div className="muted">{t.calculating}</div>
-        ) : !preview.data.items.length ? (
+        ) : !invoice.lines.length ? (
           <div className="muted">{t.nothingToInvoice}</div>
         ) : (
           <>
-            {preview.data.items.map((item, i) => (
-              <div key={i} className="row-between">
+            {invoice.lines.map((item) => (
+              <div key={item.key} className="row-between">
                 <span>{invoiceTitle(item.title)}</span>
                 <span>{formatMoney(item.amount)}</span>
               </div>
             ))}
             <div className="row-between total">
               <span>{t.total}</span>
-              <span>{formatMoney(preview.data.total)}</span>
+              <span>{formatMoney(invoice.total)}</span>
             </div>
           </>
         )}
       </div>
 
-      <Button fullWidth loading={save.isPending} disabled={!ready || !preview.data} onClick={() => save.mutate(body)}>
+      <Button fullWidth loading={save.isPending} disabled={!invoice || !!invoice.error} onClick={() => save.mutate(body)}>
         {t.closePeriod}
       </Button>
     </FormSheet>

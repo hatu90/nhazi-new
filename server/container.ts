@@ -7,7 +7,7 @@ import {
   VerifyTokenUseCase,
   ZaloSignInUseCase,
 } from "./modules/identity/identity.usecases";
-import { GetMyBillingUseCase, CloseMyPeriodUseCase, GetMyInvoiceUseCase, GetMyLeaseUseCase, ListMyAgreementTemplatesUseCase, AddMyAgreementUseCase, RemoveMyAgreementUseCase, SetMyAgreementValuesUseCase, ListMyLeaseInvoicesUseCase, ListMyLeasesUseCase } from "./modules/lease/lease.usecases";
+import { ListMyBillingPeriodsUseCase, GetMyBillingUseCase, CloseMyPeriodUseCase, GetMyInvoiceUseCase, GetMyLeaseUseCase, ListMyAgreementTemplatesUseCase, AddMyAgreementUseCase, RemoveMyAgreementUseCase, SetMyAgreementValuesUseCase, ListMyLeaseInvoicesUseCase, ListMyLeasesUseCase } from "./modules/lease/lease.usecases";
 import {
   CreatePropertyUseCase,
   UpdatePropertyUseCase,
@@ -45,6 +45,7 @@ import { CancelInvoiceUseCase, CreateInvoiceUseCase, DeletePaymentUseCase, GetIn
 import { CancelRefundUseCase, CreateRefundUseCase, GetRefundUseCase, ListRefundsUseCase, PayRefundUseCase } from "./modules/refund/refund.usecases";
 import { AddMyCommentUseCase, AddStaffCommentUseCase, CancelMyRequestUseCase, CreateEnquiryUseCase, CreateMyRequestUseCase, GetMyRequestUseCase, GetRequestUseCase, ListMyRequestsUseCase, ListRequestsUseCase, UpdateRequestUseCase } from "./modules/request/request.usecases";
 import { GetMySubscriptionUseCase, ListPlansUseCase } from "./modules/plan/plan.usecases";
+import { AutoCloseBillingPeriodsUseCase, ResolveMyPeriodUseCase, ResolvePeriodUseCase } from "./modules/lifecycle/unresolved.usecases";
 import { GetBillingPeriodUseCase, ListBillingPeriodsUseCase, OpenBillingPeriodUseCase, UpdateUsageUseCase } from "./modules/billing/billing.usecases";
 import { PrismaStatsRepository } from "./infrastructure/prisma/repositories/stats.repository";
 import { GetPropertyStatsUseCase } from "./modules/stats/stats.usecases";
@@ -112,6 +113,7 @@ function build() {
   const policy = new AccessPolicy(access);
   const lifecycle = new PrismaLifecycleRepository(db, billing);
   const closePeriod = new ClosePeriodUseCase(lifecycle, billing, invoices, refunds, policy, notifier);
+  const resolvePeriod = new ResolvePeriodUseCase(lifecycle, billing, invoices, refunds, policy, notifier);
   const subscriptionRules = new CreateSubscriptionUseCase(tenancies, policy);
 
   return {
@@ -221,6 +223,8 @@ function build() {
     openBillingPeriod: new OpenBillingPeriodUseCase(billing, policy),
     startLease: new StartLeaseUseCase(lifecycle, billing, invoices, refunds, policy, notifier),
     closeBillingPeriod: closePeriod,
+    resolveBillingPeriod: resolvePeriod,
+    autoCloseBillingPeriods: new AutoCloseBillingPeriodsUseCase(lifecycle, billing, invoices, refunds, policy, notifier),
     closeLease: new CloseLeaseUseCase(lifecycle, billing, invoices, refunds, policy, notifier),
     addSubscription: new AddSubscriptionUseCase(lifecycle, billing, invoices, refunds, policy, subscriptionRules, tenancies, notifier),
     updateUsage: new UpdateUsageUseCase(billing, policy),
@@ -275,7 +279,9 @@ function build() {
     // lease: tenant
     listMyLeases: new ListMyLeasesUseCase(leases),
     getMyBilling: new GetMyBillingUseCase(leases, lifecycle),
+    listMyBillingPeriods: new ListMyBillingPeriodsUseCase(leases, billing),
     closeMyPeriod: new CloseMyPeriodUseCase(leases, lifecycle, closePeriod),
+    resolveMyPeriod: new ResolveMyPeriodUseCase(leases, resolvePeriod),
     getMyLease: new GetMyLeaseUseCase(leases),
     listMyAgreementTemplates: new ListMyAgreementTemplatesUseCase(leases),
     addMyAgreement: new AddMyAgreementUseCase(leases),

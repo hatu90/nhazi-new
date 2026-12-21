@@ -191,7 +191,14 @@
     "calculating": "Calculating…",
     "nothing": "Nothing to invoice.",
     "issued": "{title} · issued {date}",
-    "total": "Total"
+    "total": "Total",
+    "resolveTitle": "Complete billing period",
+    "resolveSubmit": "Confirm and issue invoice",
+    "resolveHint": "{from} → {to} has ended. Confirming issues the invoice.",
+    "recorded": "Recorded reading: {n}",
+    "onFile": "Reading on file: {n}",
+    "dueDate": "Due date",
+    "suggested": "Leave empty for {amount}"
   },
   "Common": {
     "footerCopyright": "© {year} {company}. All rights reserved.",
@@ -314,9 +321,9 @@
     "management": "Management",
     "tenant": "Tenant",
     "occupiedUnits": "{occupied} of {total} units occupied",
-    "periodsToClose": "Billing periods to close",
-    "periodsToCloseHint": "Ended, not closed yet",
-    "noPeriodsToClose": "No billing period is waiting to be closed.",
+    "periodsToClose": "Billing periods to handle",
+    "periodsToCloseHint": "Ended, not invoiced yet",
+    "noPeriodsToClose": "No billing period is waiting.",
     "endedOn": "Ended {date}",
     "requests": "Requests",
     "requestsDetail": "{maintenance} maintenance · {closeLease} end-lease",
@@ -358,7 +365,8 @@
     "sendRequest": "Send request",
     "moveOut": "Move-out date",
     "requestDetails": "Details",
-    "requestsHint": "Report a problem, ask a question or request to end your lease."
+    "requestsHint": "Report a problem, ask a question or request to end your lease.",
+    "unresolvedPeriod": "Ended period awaiting readings"
   },
   "Enums": {
     "status": {
@@ -385,7 +393,8 @@
       "low": "Low",
       "normal": "Normal",
       "high": "High",
-      "urgent": "Urgent"
+      "urgent": "Urgent",
+      "unresolved": "Awaiting readings"
     },
     "role": {
       "owner": "Owner",
@@ -702,7 +711,8 @@
     "priceBase": "Price · {base}",
     "noPrice": "No price set",
     "priceAbove": "Above {n}{unit} · {rate}",
-    "priceUpTo": "Up to {n}{unit} · {rate}"
+    "priceUpTo": "Up to {n}{unit} · {rate}",
+    "addReadings": "Add readings"
   },
   "LeaseForm": {
     "unitTerm": "Unit & term",

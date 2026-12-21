@@ -96,7 +96,7 @@ export class PrismaBillingRepository implements IBillingRepository {
         : null,
       subscriptions: lease.serviceSubscriptions.map((s) => ({
         id: s.id,
-        quantity: s.quantity,
+        quantity: s.quantity, details: s.details,
         startDate: isoDate(s.startDate),
         endDate: isoDateOrNull(s.endDate),
         meterId: s.meterId,

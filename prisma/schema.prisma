@@ -80,6 +80,7 @@ enum ServiceUsageBase {
 enum BillingPeriodStatus {
   active
   closed
+  unresolved
 
   @@map("billing_period_status")
 }

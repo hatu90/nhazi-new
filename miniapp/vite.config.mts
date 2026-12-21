@@ -10,5 +10,7 @@ export default () =>
     plugins: [zaloMiniApp(), react()],
     // MapLibre uses BigInt, which the default target rejects.
     build: { target: "es2020" },
-    resolve: { alias: { "@": path.resolve(__dirname, "src") } },
+    // `@billing`: the invoice calculation shared with the server and web, from the repo root.
+    resolve: { alias: { "@": path.resolve(__dirname, "src"), "@billing": path.resolve(__dirname, "../lib/billing") } },
+    server: { fs: { allow: [__dirname, path.resolve(__dirname, "../lib/billing")] } },
   });

@@ -19,8 +19,12 @@ export interface IPeriodUsage {
   subscriptionEndDate: string | null;
   quantity: number | null;
   price: IPriceVersion;
-  /** Meter usages: the value of the opening reading. */
+  /** Meter usages: the value of the opening / closing reading. */
   openingValue: number | null;
+  closingValue: number | null;
+  subscriptionStartDate: string;
+  /** On an invoice already (not voided). */
+  billed: boolean;
 }
 export interface IActivePeriod {
   id: string;
@@ -31,6 +35,8 @@ export interface IActivePeriod {
 }
 export interface ILifecycleContext extends IOpenContext {
   active: IActivePeriod | null;
+  /** Ended periods still waiting to be resolved, oldest first. */
+  unresolved: { id: string; startDate: string; endDate: string }[];
 }
 
 /** An invoice line that may have to be credited / refunded, with what was paid and already given back. */
@@ -83,6 +89,20 @@ export interface IRolloverPlan extends IBase {
   next: INewPeriod | null;
   invoice: IInvoicePlan | null;
 }
+/** The daily job's rollover: no actor, no invoice; the old period waits as `unresolved`. */
+export interface IAutoClosePlan {
+  propertyId: string;
+  leaseId: string;
+  close: IClosePlan;
+  next: INewPeriod;
+}
+export interface IResolvePlan extends IBase {
+  periodId: string;
+  closings: IClosePlan["closings"];
+  /** Opening readings of the following period, taken from the same boundary readings. */
+  openings: { usageId: string; meterId: string; on: string }[];
+  invoice: IInvoicePlan | null;
+}
 export interface ICloseLeasePlan extends IBase {
   terminatedAt: string;
   reason?: string;
@@ -111,6 +131,10 @@ export interface ILifecycleRepository {
   leaseOfPeriod(propertyId: string, periodId: string): Promise<string | null>;
   /** Lease + subscriptions + members + the running period (if any). */
   load(propertyId: string, leaseId: string): Promise<ILifecycleContext | null>;
+  /** One period with its usages: by id, or the one of a lease starting on a day. */
+  findPeriod(propertyId: string, by: { id: string } | { leaseId: string; startDate: string }): Promise<IActivePeriod | null>;
+  /** Running periods of running leases whose end date is on/before `day`. */
+  duePeriods(day: string): Promise<{ propertyId: string; leaseId: string; periodId: string; endDate: string }[]>;
   findReading(meterId: string, on: string): Promise<{ value: number } | null>;
   /** The latest reading of the meter on or before `on`, else the nearest one after it. */
   findLastReading(meterId: string, on: string): Promise<{ value: number; on: string } | null>;
@@ -123,6 +147,8 @@ export interface ILifecycleRepository {
 
   /** Each apply* is ONE transaction. */
   applyStart(plan: IStartPlan): Promise<{ periodId: string; invoiceId: string }>;
+  applyAutoClose(plan: IAutoClosePlan): Promise<{ nextPeriodId: string }>;
+  applyResolve(plan: IResolvePlan): Promise<{ invoiceId: string | null }>;
   applyRollover(plan: IRolloverPlan): Promise<{ nextPeriodId: string | null; invoiceId: string | null }>;
   applyClose(plan: ICloseLeasePlan): Promise<{ invoiceId: string | null; refundId: string | null }>;
   applySubscription(plan: ISubscriptionPlan): Promise<{ subscriptionId: string; usageId: string | null; invoiceId: string | null }>;

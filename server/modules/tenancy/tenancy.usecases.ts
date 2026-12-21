@@ -64,6 +64,9 @@ const inviteToLease = async (invitations: IInvitationRepository, notifier: INoti
   }
 };
 
+/** Billed by a count: devices, or the people registered. */
+const counted = (usageBase: string) => usageBase === "device" || usageBase === "member";
+
 export class ListTenanciesUseCase extends Base implements IUseCase<IPropertyScope & { query: ITenancyListQuery }, ITenancyListResponse> {
   async execute({ actor, propertyId, query }: IPropertyScope & { query: ITenancyListQuery }) {
     await this.policy.assertPropertyRole(actor, propertyId, ROLES.read);
@@ -245,7 +248,7 @@ export class CreateSubscriptionUseCase extends Base implements IUseCase<ICreateS
     } else if (c.meterId) {
       throw invalid("Only meter services take a meter", "meterId", "Not a meter service");
     }
-    if (service.usageBase !== "device" && c.quantity !== 1) throw invalid("Only device services take a quantity", "quantity", "Must be 1");
+    if (!counted(service.usageBase) && c.quantity !== 1) throw invalid("Only device and per-person services take a quantity", "quantity", "Must be 1");
 
     const startDate = c.startDate ?? (today() < core.startDate ? core.startDate : today());
     const lastDay = core.terminatedAt ?? core.endDate;
@@ -264,7 +267,7 @@ export class UpdateSubscriptionUseCase extends Base implements IUseCase<IUpdateS
     await this.core(c.propertyId, c.leaseId);
     const sub = await this.leases.findSubscription(c.leaseId, c.subscriptionId);
     if (!sub) throw new NotFoundError("Subscription");
-    if (c.quantity !== undefined && sub.usageBase !== "device" && c.quantity !== 1) throw invalid("Only device services take a quantity", "quantity", "Must be 1");
+    if (c.quantity !== undefined && !counted(sub.usageBase) && c.quantity !== 1) throw invalid("Only device and per-person services take a quantity", "quantity", "Must be 1");
     if (c.endDate && c.endDate < sub.startDate) throw invalid("Invalid end date", "endDate", `Must be on/after ${sub.startDate}`);
     if (c.endDate !== undefined && (await this.leases.hasSubscriptionOverlap(c.leaseId, sub.serviceId, sub.startDate, c.endDate, sub.id))) {
       throw new ConflictError("The lease already has this service in that period", "SUBSCRIPTION_OVERLAP");

@@ -1,3 +1,4 @@
+import type { IResolveCharges } from "@/lib/billing/close";
 import { z } from "zod";
 import type { IPriceVersion } from "@/lib/billing/pricing";
 import type { IPropertyScope } from "@/server/shared/actor";
@@ -99,6 +100,39 @@ export const toClosePeriodCommand = (p: IClosePeriodPayload, s: IPropertyScope, 
 export const closeMyPeriodPayloadSchema = z.object({ endDate: isoDateSchema.optional(), readings: readingsSchema });
 export type ICloseMyPeriodPayload = z.infer<typeof closeMyPeriodPayloadSchema>;
 
+// ── .../billing-periods/:periodId/resolve  (GET form, POST preview / resolve) ────────
+/** Readings for the meters that have none yet at the end of an `unresolved` period; confirming issues the invoice. */
+export const resolvePeriodPayloadSchema = z.object({ readings: readingsSchema, ...invoiceFields }).superRefine(signRule);
+export type IResolvePeriodPayload = z.infer<typeof resolvePeriodPayloadSchema>;
+export interface IResolvePeriodCommand extends IResolvePeriodPayload, IPropertyScope {
+  periodId: string;
+}
+export const toResolvePeriodCommand = (p: IResolvePeriodPayload, s: IPropertyScope, periodId: string): IResolvePeriodCommand => ({ ...p, ...s, periodId });
+/** The tenant only types readings. */
+export const resolveMyPeriodPayloadSchema = z.object({ readings: readingsSchema });
+export type IResolveMyPeriodPayload = z.infer<typeof resolveMyPeriodPayloadSchema>;
+
+export interface IResolveMeter extends Pick<IResolveCharges["meters"][number], "charge"> {
+  meterId: string;
+  serviceName: string;
+  /** null: the meter starts in the following period; its reading only opens that one. */
+  openingValue: number | null;
+  /** Already known: nothing to type. */
+  closingValue: number | null;
+  /** A reading stored around the boundary, to prefill the input. */
+  suggestedValue: number | null;
+}
+export interface IResolveForm extends Pick<IResolveCharges, "lines"> {
+  periodId: string;
+  startDate: string;
+  endDate: string;
+  meters: IResolveMeter[];
+}
+export interface IResolvePeriodResponse {
+  period: IBillingPeriodDetailResponse;
+  invoice: IAdminInvoiceDetailResponse | null;
+}
+
 // ── POST .../leases/:leaseId/close ─────────────────────────────────────────────────
 export const closeLeasePayloadSchema = z
   .object({
@@ -154,7 +188,8 @@ export interface IStartLeaseResponse {
 export interface IInvoicePreview {
   title: string | null;
   dueDate: string | null;
-  items: { kind: string; title: string; amount: number }[];
+  /** `key` (resolve preview only): what `overrides` takes to replace the amount. */
+  items: { key?: string; kind: string; title: string; amount: number }[];
   total: number;
 }
 export interface IClosePeriodResponse {

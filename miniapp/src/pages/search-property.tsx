@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { Button, Header, Input, Page } from "zmp-ui";
+import { Button, Header, ImageViewer, Input, Page } from "zmp-ui";
 import { useAuth } from "@/lib/auth";
 import { formatMoney, rentRange } from "@/lib/format";
 import { useGet, useSend } from "@/lib/hooks";
@@ -54,17 +54,27 @@ function EnquirySheet({ propertyId, units, onClose }: { propertyId: string; unit
 function Detail({ property }: { property: PublicPropertyDetail }) {
   const { signedIn, signIn, busy, error } = useAuth();
   const [enquiring, setEnquiring] = useState(false);
+  const [viewing, setViewing] = useState<number | null>(null);
   const empty = new Set(property.emptyUnitIds);
   const available = property.units.filter((unit) => empty.has(unit.id));
   return (
     <>
       {property.imageUrls.length ? (
         <div className="gallery">
-          {property.imageUrls.map((url) => (
-            <img key={url} src={url} alt="" loading="lazy" />
+          {property.imageUrls.map((url, i) => (
+            <button key={url} type="button" aria-label={`${t.photo} ${i + 1}`} onClick={() => setViewing(i)}>
+              <img src={url} alt="" loading="lazy" />
+            </button>
           ))}
         </div>
       ) : null}
+      {/* Stays mounted: ZaUI unlocks the page's scrolling only when `visible` turns false. */}
+      <ImageViewer
+        images={property.imageUrls.map((src) => ({ src, alt: property.name }))}
+        activeIndex={viewing ?? 0}
+        visible={viewing !== null}
+        onClose={() => setViewing(null)}
+      />
       <Section title={property.name}>
         <div className="wrap">
           <Badge tone="info">{t.categories[property.category]}</Badge>

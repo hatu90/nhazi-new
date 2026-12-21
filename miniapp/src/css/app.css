@@ -19,7 +19,10 @@
 .page-bg { background: var(--c-bg); }
 
 .section { padding: 16px 16px 0; }
-.section-title { margin: 0 0 10px; font-size: 16px; font-weight: 700; color: var(--c-text); }
+/* One header style for every section, whether it holds cards (Section) or a list (ListGroup). */
+.section-title, .group-title { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--c-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.section-title { padding-bottom: 8px; }
+.group-title { padding: 16px 16px 8px; }
 .section-row { display: flex; align-items: center; justify-content: space-between; }
 
 .card {
@@ -58,7 +61,7 @@
 .link { display: block; margin: 0 0 0 auto; border: 0; background: none; padding: 8px 0; color: var(--c-primary); font-size: 14px; font-weight: 600; }
 .section-title .badge { margin-left: 8px; vertical-align: 1px; padding: 1px 8px; }
 /* The link sits on the title's line without making the row any taller. */
-.section-row .link { flex: none; margin: -8px 0 2px; }
+.section-row .link { flex: none; margin: -8px 0 0; line-height: 18px; }
 
 .tasks .task + .task { border-top: 1px solid var(--c-line); }
 .task { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 12px; border: 0; background: none; color: var(--c-text); text-align: left; }
@@ -99,21 +102,6 @@
 .tag { padding: 4px 10px; border-radius: 999px; background: var(--c-bg); font-size: 12px; color: #4b5563; }
 .tag-strong { background: var(--c-text); color: #fff; font-weight: 600; }
 
-/* What the tenant owes; the tint says how pressing it is. */
-.entity button.due { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; border-radius: 14px; background: #eef5ff; }
-.entity button.due[data-tone="danger"] { background: #fdecec; }
-.entity button.due[data-tone="success"] { background: #eaf7ef; }
-.due-label, .due-amount, .due-when { display: block; }
-.due-label { font-size: 12px; color: var(--c-muted); }
-.due-amount { margin-top: 2px; font-size: 24px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.due-when { margin-top: 2px; font-size: 12px; font-weight: 600; color: #0050b3; }
-.due[data-tone="danger"] .due-when, .due[data-tone="danger"] .due-amount { color: var(--c-danger); }
-.due[data-tone="success"] .due-amount { color: var(--c-success); font-size: 18px; }
-.due-go { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--c-card); }
-
-.note { display: flex; align-items: center; gap: 8px; margin-top: -6px; font-size: 13px; color: var(--c-warning); }
-.note b { font-variant-numeric: tabular-nums; }
-
 .meter-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 12px; color: var(--c-muted); }
 .meter-head b { flex: none; color: var(--c-text); }
 .meter { height: 6px; border-radius: 999px; background: var(--c-line); overflow: hidden; }
@@ -129,9 +117,15 @@
 .figures span { font-size: 11px; line-height: 1.3; color: var(--c-muted); }
 .figures button[data-tone] span { color: inherit; }
 
-.entity-actions { display: flex; gap: 8px; padding-top: 14px; border-top: 1px solid var(--c-line); }
-.entity .entity-actions button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--c-primary); }
-.entity-actions span:last-child { font-size: 12px; color: var(--c-text); text-align: center; }
+/* The tenant's card, on top of .entity: the lease terms, two figures, then what is due. */
+.lease-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin: 0; }
+.lease-facts dt { font-size: 11px; color: var(--c-muted); }
+.lease-facts dd { margin: 2px 0 0; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.figures.lease-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lease-figures strong { margin-top: 6px; font-size: 15px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.lease-awaiting { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #fdf3e4; color: var(--c-warning); font-size: 13px; }
+.lease-awaiting b { font-variant-numeric: tabular-nums; }
+.entity button.lease-close { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border-radius: 12px; background: var(--c-primary); color: #fff; font-size: 14px; font-weight: 600; }
 
 .invite { border: 1px solid var(--c-primary); }
 .stack { margin-top: 12px; }
@@ -146,10 +140,10 @@
 .photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .photos button { position: relative; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #dfe3e8; }
 .photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
-.photos span { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; background: rgba(20, 20, 21, 0.7); color: #fff; font-size: 12px; line-height: 22px; }
-label.chip { text-align: center; }
+.photos .badge { position: absolute; top: 4px; left: 4px; }
+.photo-preview { display: block; width: 100%; max-height: 40vh; object-fit: contain; }
+.photos button > span:not(.badge) { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; background: rgba(20, 20, 21, 0.7); color: #fff; font-size: 12px; line-height: 22px; }
 
-.group-title { padding: 16px 16px 8px; font-size: 13px; font-weight: 600; color: var(--c-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .group { background: var(--c-card); }
 .group-gap { height: 12px; }
 .pad { padding: 0 16px; }
@@ -163,35 +157,32 @@ label.chip { text-align: center; }
 .chip:disabled { opacity: 0.4; }
 .chip[data-active="true"] { background: var(--c-primary); border-color: var(--c-primary); color: #fff; font-weight: 600; }
 
-/* Search: filters on top, the results fill what is left above the bottom tabs, with controls floating over them. */
-.zaui-page.search-page { display: flex; flex-direction: column; height: 100vh; overflow: hidden; padding-bottom: var(--tabs-height); }
+/* Search: title and filters on top, the results fill what is left above the bottom tabs. */
+.zaui-page.search-page { display: flex; flex-direction: column; height: 100vh; overflow: hidden; padding-top: 0; padding-bottom: var(--tabs-height); }
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: var(--zaui-safe-area-inset-top, 0px) 16px 0 16px; background: var(--c-card); }
+.title-row h1 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 600; color: var(--c-text); }
 .search-page > .section { padding-bottom: 12px; }
 .display { position: relative; flex: 1; min-height: 0; }
 .display-scroll { height: 100%; overflow-y: auto; }
-/* Room for the floating controls above the first card and below the last. */
-.display-scroll .section, .display-scroll > .center, .display-scroll > .empty { padding-top: 56px; }
-.display-scroll .section { padding-bottom: 96px; }
 
 .scroll-row { min-width: 0; }
 .scroll-row .wrap { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .scroll-row .wrap::-webkit-scrollbar { display: none; }
 
-.view-toggle { position: absolute; top: 8px; right: 12px; z-index: 3; display: flex; padding: 3px; border-radius: 999px; background: var(--c-card); box-shadow: 0 2px 10px rgba(20, 20, 21, 0.2); }
-.view-toggle button { display: flex; align-items: center; gap: 4px; border: 0; border-radius: 999px; background: transparent; color: var(--c-muted); padding: 6px 12px; font-size: 13px; font-weight: 600; white-space: nowrap; }
-.view-toggle button[data-active="true"] { background: var(--c-primary); color: #fff; }
+.view-toggle { flex: none; display: flex; align-items: center; gap: 4px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-card); color: var(--c-primary); padding: 6px 12px; font-size: 13px; font-weight: 600; white-space: nowrap; }
 
-/* Sits above the map's attribution line. The row itself lets taps through to what is underneath. */
-.near { position: absolute; left: 12px; right: 12px; bottom: 60px; z-index: 3; display: flex; align-items: center; justify-content: flex-end; gap: 8px; pointer-events: none; }
-.near > * { pointer-events: auto; }
-.near-button { flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: var(--c-card); color: var(--c-primary); box-shadow: 0 2px 10px rgba(20, 20, 21, 0.25); }
-.near-button[aria-pressed="true"] { background: var(--c-primary); color: #fff; }
+/* The category chips scroll; "near me" stays at the start of their row. */
+.near-row { display: flex; align-items: center; gap: 8px; }
+.near-row > .scroll-row { flex: 1; }
+.near-button { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--c-line); border-radius: 50%; background: var(--c-card); color: var(--c-primary); }
+.near-button[aria-pressed="true"] { background: var(--c-primary); border-color: var(--c-primary); color: #fff; }
 
 .map-box { position: relative; height: 100%; }
 .map-canvas { width: 100%; height: 100%; }
-/* Above the "near me" row. */
-.map-card { position: absolute; left: 12px; right: 12px; bottom: 120px; z-index: 2; }
+/* Sits above the map's attribution line. */
+.map-card { position: absolute; left: 12px; right: 12px; bottom: 36px; z-index: 2; }
 .map-card .cover { aspect-ratio: 16 / 6; }
-.map-note { position: absolute; top: 56px; right: 12px; z-index: 2; padding: 4px 10px; border-radius: 999px; background: var(--c-card); box-shadow: var(--shadow); color: var(--c-muted); font-size: 12px; }
+.map-note { position: absolute; top: 8px; right: 12px; z-index: 2; padding: 4px 10px; border-radius: 999px; background: var(--c-card); box-shadow: var(--shadow); color: var(--c-muted); font-size: 12px; }
 
 .badge { display: inline-block; flex: none; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
 .badge[data-tone="info"] { background: #e6f0ff; color: #0050b3; }
@@ -201,6 +192,14 @@ label.chip { text-align: center; }
 .badge[data-tone="neutral"] { background: #eceef1; color: var(--c-muted); }
 
 .bar { position: fixed; left: 0; right: 0; bottom: var(--tabs-height); z-index: 20; background: var(--c-card); border-top: 1px solid var(--c-line); padding: 12px 16px; }
+.list-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+button.list-row { width: 100%; border-width: 0; background: none; color: var(--c-text); font-family: inherit; text-align: left; }
+.card > .list-row + .list-row { border-top: 1px solid var(--c-line); }
+button.list-row .title, button.list-row .sub { display: block; }
+button.list-row > .zaui-icon { flex: none; color: var(--c-muted); }
+.danger-row .title, .danger-icon { color: var(--c-danger); }
+.danger-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: #fde7e7; }
+.effects { margin: 0; padding-left: 18px; list-style: disc; font-size: 13px; line-height: 1.6; color: var(--c-muted); }
 .empty { text-align: center; padding: 32px 16px; color: var(--c-muted); }
 .empty .ico { display: block; margin-bottom: 8px; }
 .center { display: flex; justify-content: center; padding: 16px 0; }
@@ -212,10 +211,13 @@ label.chip { text-align: center; }
 .input { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-card); color: var(--c-text); font-size: 16px; box-sizing: border-box; }
 .preview { background: var(--c-bg); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .preview .total { font-weight: 700; border-top: 1px solid var(--c-line); padding-top: 6px; }
+/* The sheet body already pads its content. */
+.sheet-body .section { padding: 0; }
 
 .cover { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
 .gallery { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; }
-.gallery img { flex: 0 0 100%; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; scroll-snap-align: start; }
+.gallery button { flex: 0 0 100%; padding: 0; border: 0; background: none; scroll-snap-align: start; }
+.gallery img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
 .bullets { margin: 0; padding-left: 32px; font-size: 14px; }
 
 .sign-in { display: flex; flex-direction: column; gap: 12px; padding: 64px 24px; text-align: center; }
@@ -253,3 +255,16 @@ label.chip { text-align: center; }
 .home-page .task-icon[data-tone="info"] ~ .task-value { background: #e6f0ff; color: #0050b3; }
 .home-page .task-icon[data-tone="warning"] ~ .task-value { background: #fdf0dd; color: var(--c-warning); }
 .home-page .task-icon[data-tone="danger"] ~ .task-value { background: #fde7e7; color: var(--c-danger); }
+
+/* ZaUI places its image viewer against the scrolled page; pin it to the screen instead. */
+.zaui-image-viewer-container, .zaui-image-viewer-header { position: fixed; }
+
+/* ZaUI's defaults are hard to read on their own backgrounds, disabled buttons above all (about 1.3:1). */
+:root {
+  --zaui-light-button-background-disabled: #e5e7eb;
+  --zaui-light-button-text-disabled: #5f6673;
+  --zaui-light-button-secondary-text: #004a9f;
+  --zaui-light-button-secondary-danger-text: #a51712;
+}
+
+.zaui-btn { font-weight: 700; }

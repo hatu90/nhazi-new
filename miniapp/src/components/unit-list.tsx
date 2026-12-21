@@ -10,8 +10,8 @@ type Unit = ManagedProperty["units"][number];
 
 const byPlace = (a: Unit, b: Unit) => a.floor - b.floor || a.name.localeCompare(b.name, undefined, { numeric: true });
 
-/** Occupied units first, then empty ones. A unit with a lease that has not begun yet is still empty. */
-export function UnitList({ propertyId, units, canManage, canField }: { propertyId: string; units: Unit[]; canManage: boolean; canField: boolean }) {
+/** Occupied units first, then empty ones. A unit is taken as soon as it has a lease, a draft one included. */
+export function UnitList({ propertyId, units, canManage }: { propertyId: string; units: Unit[]; canManage: boolean }) {
   const navigate = useNavigate();
   const leases = useAll<LeaseSummary>(`/api/admin/properties/${propertyId}/leases`);
   const chevron = <Ico name="zi-chevron-right" />;
@@ -33,12 +33,13 @@ export function UnitList({ propertyId, units, canManage, canField }: { propertyI
         <Query query={leases}>
           {(all) => {
             const find = (unit: Unit, status: LeaseSummary["status"]) => all.find((lease) => lease.unitId === unit.id && lease.status === status);
+            const current = (unit: Unit) => find(unit, "active") ?? find(unit, "upcoming") ?? find(unit, "draft");
             const sorted = [...units].sort(byPlace);
             const occupied = sorted.flatMap((unit) => {
-              const lease = find(unit, "active");
+              const lease = current(unit);
               return lease ? [{ unit, lease }] : [];
             });
-            const empty = sorted.filter((unit) => !find(unit, "active"));
+            const empty = sorted.filter((unit) => !current(unit));
             return (
               <>
                 {occupied.length ? (
@@ -54,7 +55,7 @@ export function UnitList({ propertyId, units, canManage, canField }: { propertyI
                           subTitle={(lease.members.length ? lease.members.map((m) => m.name) : lease.tenants.map((x) => x.displayName)).join(", ") || `${t.floor} ${unit.floor}`}
                           suffix={
                             <span className="row">
-                              <b>{formatMoney(lease.currentRent)}</b>
+                              {lease.status === "active" ? <b>{formatMoney(lease.currentRent)}</b> : <StatusBadge status={lease.status} />}
                               {chevron}
                             </span>
                           }
@@ -71,7 +72,6 @@ export function UnitList({ propertyId, units, canManage, canField }: { propertyI
                     </div>
                     <List className="group">
                       {empty.map((unit) => {
-                        const next = find(unit, "upcoming") ?? find(unit, "draft");
                         const price = unit.rentPrice === null ? (unit.rentNegotiable ? t.negotiable : "") : formatMoney(unit.rentPrice);
                         return (
                           <List.Item
@@ -80,11 +80,11 @@ export function UnitList({ propertyId, units, canManage, canField }: { propertyI
                             subTitle={[`${t.floor} ${unit.floor}`, `${unit.area} m²`, price].filter(Boolean).join(" · ")}
                             suffix={
                               <span className="row">
-                                {next ? <StatusBadge status={next.status} /> : <Badge tone="success">{t.vacant}</Badge>}
-                                {next || canField ? chevron : null}
+                                <Badge tone="success">{t.vacant}</Badge>
+                                {canManage ? chevron : null}
                               </span>
                             }
-                            onClick={next ? () => openLease(next.id) : canField ? () => navigate(`/manage/${propertyId}/units/${unit.id}/lease`) : undefined}
+                            onClick={canManage ? () => navigate(`/manage/${propertyId}/units/${unit.id}/lease`) : undefined}
                           />
                         );
                       })}

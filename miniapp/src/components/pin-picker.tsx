@@ -26,6 +26,8 @@ export default function PinPicker({ value, onChange, address }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [locating, setLocating] = useState(false);
+  // The address it opened with: a saved pin (or its absence) must not be replaced by looking that one up.
+  const openedWith = useRef(address);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const pick = ({ lat, lng }: Point) => onChangeRef.current({ lat: round5(lat), lng: round5(lng) });
@@ -55,7 +57,8 @@ export default function PinPicker({ value, onChange, address }: Props) {
   }, [map, value?.lat, value?.lng]);
 
   useEffect(() => {
-    if (!address) return;
+    if (!address || address === openedWith.current) return;
+    openedWith.current = "";
     let stale = false;
     // Wait for typing to settle: the geocoder is meant for light use.
     const timer = setTimeout(() => {

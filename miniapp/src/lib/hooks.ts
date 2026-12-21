@@ -22,8 +22,8 @@ export function useSend<TBody = void, TResult = unknown>(
   return useMutation({
     mutationFn: (body: TBody) => api<TResult>(typeof path === "function" ? path(body) : path, { method, body: method === "DELETE" ? undefined : (body ?? undefined) }),
     onSuccess: (result) => {
-      // Not the invoice previews: the period one was computed for may be the one just closed.
-      void queryClient.invalidateQueries({ predicate: (query) => !String(query.queryKey[0]).endsWith("/preview") });
+      // Not the close data: the period it was loaded for may be the one just closed.
+      void queryClient.invalidateQueries({ predicate: (query) => !String(query.queryKey[0]).endsWith("/close") });
       if (done) openSnackbar({ text: done, type: "success" });
       onSuccess?.(result);
     },

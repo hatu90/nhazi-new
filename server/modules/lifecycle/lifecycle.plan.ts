@@ -2,53 +2,16 @@
  * Pure planning: invoice lines, overrides and refund / credit suggestions. No I/O, so it is testable and the
  * numbers come from the same calculator the frontend runs (lib/billing/pricing).
  */
-import { daysInclusive, prorate, suggestAmount, usageCost } from "@/lib/billing/pricing";
+import { unusedOf } from "@/lib/billing/lines";
+import { prorate } from "@/lib/billing/pricing";
 import { ConflictError, ValidationError } from "@/server/shared/errors";
-import type { IPlannedUsage } from "../billing/billing.plan";
-import type { IBilledLine, INewRefundPlan, IPeriodUsage } from "./lifecycle.repository";
+import type { IBilledLine, INewRefundPlan } from "./lifecycle.repository";
 import type { IExtraItem, IPlanItem, IPlanLine } from "./lifecycle.schema";
 
-const dmy = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-const label = (a: string, b: string) => `${dmy(a)}–${dmy(b)}`;
+export { advanceLine, creditLines, meterLine, rentLine } from "@/lib/billing/lines";
 
-// ── invoice lines (suggestions) ─────────────────────────────────────────────────────
+// ── invoice lines ───────────────────────────────────────────────────────────────────
 export const depositLine = (amount: number): IPlanLine => ({ key: "deposit", kind: "deposit", title: "Tiền cọc", amount, detail: null });
-
-/** Rent of a period: the monthly rent prorated by the billing months the period covers. */
-export const rentLine = (monthly: number, start: string, end: string): IPlanLine => ({
-  key: "rent",
-  kind: "rent",
-  title: `Tiền thuê ${label(start, end)}`,
-  amount: suggestAmount(monthly, start, end),
-  detail: null,
-});
-
-/** Non-meter service billed in advance: its monthly cost prorated over the days it is live in the period. */
-export const advanceLine = (u: IPlannedUsage, period: "new"): IPlanLine => {
-  const quantity = u.quantity ?? 0;
-  const calculated = usageCost({ quantity, price: u.price }).amount;
-  return {
-    key: `service:${u.subscriptionId}`,
-    kind: "service",
-    title: `${u.serviceName} ${label(u.from, u.to)}`,
-    amount: suggestAmount(calculated, u.from, u.to),
-    usage: { subscriptionId: u.subscriptionId, period },
-    detail: { quantity, price: u.price, calculatedAmount: calculated, from: u.from, to: u.to },
-  };
-};
-
-/** Meter usage billed in arrears: exactly quantity × frozen price. */
-export const meterLine = (u: IPeriodUsage, quantity: number, period: "closed"): IPlanLine => {
-  const calculated = usageCost({ quantity, price: u.price }).amount;
-  return {
-    key: `meter:${u.subscriptionId}`,
-    kind: "meter",
-    title: `${u.serviceName} ${quantity}`,
-    amount: calculated,
-    usage: { subscriptionId: u.subscriptionId, period },
-    detail: { quantity, price: u.price, calculatedAmount: calculated },
-  };
-};
 
 // ── overrides ───────────────────────────────────────────────────────────────────────
 /** Apply the admin's typed amounts to the suggestions, add their extra lines, and drop the keys. */
@@ -66,37 +29,6 @@ export function finalize(lines: IPlanLine[], overrides: Record<string, number>, 
 }
 
 export const amountOf = (items: IPlanItem[], kind: IPlanItem["kind"]) => items.find((i) => i.kind === kind)?.amount;
-
-// ── unused days of a billed line ────────────────────────────────────────────────────
-const addOne = (d: string) => new Date(Date.parse(d + "T00:00:00Z") + 86_400_000).toISOString().slice(0, 10);
-/** Days of a line left after `endsOn` (the new last day), out of the days it covers. Lines carry their own window; rent covers the period. */
-function unusedOf(b: IBilledLine, period: { start: string; plannedEnd: string }, endsOn: string): { unused: number; total: number } {
-  const from = b.window?.from ?? period.start;
-  const to = b.window?.to ?? period.plannedEnd;
-  if (endsOn >= to) return { unused: 0, total: daysInclusive(from, to) };
-  const first = addOne(endsOn) > from ? addOne(endsOn) : from;
-  return { unused: daysInclusive(first, to), total: daysInclusive(from, to) };
-}
-
-// ── credit for a period that ends early (advance already invoiced) ───────────────────
-/** Negative lines for the unused days of rent / services that were billed for the full planned period. */
-export function creditLines(billed: IBilledLine[], start: string, plannedEnd: string, newEnd: string): IPlanLine[] {
-  const out: IPlanLine[] = [];
-  for (const b of billed) {
-    if (b.role === "deposit" || b.amount <= 0) continue;
-    const { unused, total } = unusedOf(b, { start, plannedEnd }, newEnd);
-    const credit = unused > 0 ? prorate(b.amount, unused, total) : 0;
-    if (credit <= 0) continue;
-    out.push({
-      key: b.role === "rent" ? "credit:rent" : `credit:service:${b.subscriptionId}`,
-      kind: "credit",
-      title: `Trừ: ${b.title} (${unused}/${total} ngày chưa dùng)`,
-      amount: -credit,
-      detail: null,
-    });
-  }
-  return out;
-}
 
 // ── refund (prefilled; admin may type another amount within the limits) ──────────────
 /**

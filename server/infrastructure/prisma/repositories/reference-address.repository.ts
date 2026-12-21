@@ -7,6 +7,7 @@ import {
 import { ValidationError } from "@/server/shared/errors";
 import { paginated, toSkipTake } from "@/server/shared/pagination";
 import { Prisma, type PrismaClient } from "../client";
+import { toTsQuery } from "./text-search";
 
 export const referenceAddressSelect = { id: true, name: true, slug: true } satisfies Prisma.ReferenceAddressSelect;
 
@@ -45,16 +46,30 @@ export const resolveReferenceAddressLinks = async (db: Prisma.TransactionClient,
 export class PrismaReferenceAddressRepository implements IReferenceAddressRepository {
   constructor(private readonly db: PrismaClient) {}
 
+  /**
+   * Full-text search on the slug, which is the name without diacritics: every typed word must start a word of the name,
+   * in any order and with or without accents ("bach khoa dai" finds "Đại học Bách Khoa"). Names holding the text exactly
+   * as typed come first, so typing the accents still counts.
+   */
   async search(query: IReferenceAddressSearchQuery) {
     const { q } = query;
-    // match the typed text as-is and as a slug, so "yen phong" finds "Khu công nghiệp Yên Phong"
-    const slug = q ? slugify(q) : "";
-    const where: Prisma.ReferenceAddressWhereInput = q
-      ? { OR: [{ name: { contains: q, mode: "insensitive" } }, ...(slug ? [{ slug: { contains: slug } }] : [])] }
-      : {};
-    const [items, total] = await Promise.all([
-      this.db.referenceAddress.findMany({ where, select: referenceAddressSelect, orderBy: [{ name: "asc" }, { id: "asc" }], ...toSkipTake(query) }),
-      this.db.referenceAddress.count({ where }),
+    const { skip, take } = toSkipTake(query);
+    if (!q) {
+      const [items, total] = await Promise.all([
+        this.db.referenceAddress.findMany({ select: referenceAddressSelect, orderBy: [{ name: "asc" }, { id: "asc" }], skip, take }),
+        this.db.referenceAddress.count(),
+      ]);
+      return paginated(items, total, query);
+    }
+    const tsq = toTsQuery(q);
+    if (!tsq) return paginated([], 0, query);
+    const matches = Prisma.sql`FROM reference_addresses WHERE to_tsvector('simple', replace(slug, '-', ' ')) @@ to_tsquery('simple', ${tsq})`;
+    const [items, [{ total }]] = await Promise.all([
+      this.db.$queryRaw<{ id: string; name: string; slug: string }[]>`
+        SELECT id, name, slug ${matches}
+        ORDER BY strpos(lower(name), lower(${q.normalize("NFC")})) > 0 DESC, name, id
+        LIMIT ${take} OFFSET ${skip}`,
+      this.db.$queryRaw<{ total: number }[]>`SELECT count(*)::int AS total ${matches}`,
     ]);
     return paginated(items, total, query);
   }

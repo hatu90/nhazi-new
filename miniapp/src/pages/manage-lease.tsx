@@ -1,41 +1,24 @@
-import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { Button, Header, Page } from "zmp-ui";
-import { formatDate, formatMoney, monthEnd } from "@/lib/format";
-import { useGet, useRole, useSend } from "@/lib/hooks";
+import { Header, Page } from "zmp-ui";
+import { formatDate, formatMoney } from "@/lib/format";
+import { useGet, useRole } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
 import type { ManagedLease } from "@/lib/types";
+import { CloseLease } from "@/components/close-lease";
+import { DraftLease } from "@/components/draft-lease";
 import { Handovers } from "@/components/handovers";
+import { Services } from "@/components/services";
 import { LeasePeriod } from "@/components/lease-period";
+import { Tenants } from "@/components/tenants";
 import { UnitMeters } from "@/components/unit-meters";
-import { Confirm, DateInput, Empty, Facts, Field, FormSheet, Query, Row, Section, StatusBadge } from "@/components/ui";
+import { Empty, Facts, Query, Section, StatusBadge } from "@/components/ui";
 
-/** Starting opens the first billing period, issues the move-in invoice and tells the tenants, so it asks twice. */
-function StartSheet({ path, lease, onClose }: { path: string; lease: ManagedLease; onClose: () => void }) {
-  const [periodEnd, setPeriodEnd] = useState(lease.firstPeriodEnd ?? monthEnd(lease.startDate));
-  const [asking, setAsking] = useState(false);
-  const start = useSend<object>("POST", `${path}/start`, { done: t.leaseStarted, onSuccess: onClose });
-  return (
-    <FormSheet title={t.startLease} onClose={onClose}>
-      <Field label={t.firstPeriodEnd}>
-        <DateInput value={periodEnd} onChange={setPeriodEnd} />
-      </Field>
-      <span className="muted">{t.startHint}</span>
-      <Button fullWidth loading={start.isPending} disabled={!periodEnd || periodEnd < lease.startDate} onClick={() => setAsking(true)}>
-        {t.startLease}
-      </Button>
-      {asking ? <Confirm title={`${t.startLease}?`} onConfirm={() => start.mutate({ periodEnd })} onClose={() => setAsking(false)} /> : null}
-    </FormSheet>
-  );
-}
-
-/** The landlord's side of a lease. The tenant's is `LeasePage`. */
+/** The landlord's side of a lease. The tenant's is `TenantLeasePage`. */
 export default function ManageLeasePage() {
   const { propertyId = "", leaseId = "" } = useParams();
   const { canManage, canField } = useRole(propertyId);
   const path = `/api/admin/properties/${propertyId}/leases/${leaseId}`;
   const lease = useGet<ManagedLease>(path);
-  const [starting, setStarting] = useState(false);
 
   return (
     <Page className="page-bg with-bar">
@@ -53,36 +36,16 @@ export default function ManageLeasePage() {
               />
             </Section>
 
-            <Section title={t.tenants}>
-              {l.members.map((m) => (
-                <Row key={m.id} title={m.name} detail={[m.yearOfBirth, m.phoneNumber].filter(Boolean).join(" · ")} />
-              ))}
-              {/* Tenants with an account who are not also listed among the people living there. */}
-              {l.tenants
-                .filter((tenant) => !l.members.some((m) => m.phoneNumber === tenant.phoneNumber))
-                .map((tenant) => (
-                  <Row key={tenant.accountId} title={tenant.displayName} detail={tenant.phoneNumber} />
-                ))}
-              {!l.members.length && !l.tenants.length ? <Empty icon="zi-user" text={t.none} /> : null}
-              {l.pendingInvites.length ? (
-                <p className="muted">
-                  {t.awaitingInvite}: {l.pendingInvites.join(", ")}
-                </p>
-              ) : null}
-            </Section>
+            <Tenants path={path} lease={l} canEdit={canManage && l.status !== "ended"} />
 
-            {l.status === "active" ? <LeasePeriod propertyId={propertyId} leaseId={leaseId} canClose={canManage} /> : null}
+            <Services propertyId={propertyId} path={path} lease={l} canEdit={canManage && l.status !== "ended"} />
             <Handovers propertyId={propertyId} leaseId={leaseId} handovers={l.handovers} canEdit={canManage && l.status !== "ended"} />
-            <UnitMeters propertyId={propertyId} unitId={l.unitId} canRead={canField} />
 
-            {l.status === "draft" && canManage ? (
-              <div className="bar">
-                <Button fullWidth onClick={() => setStarting(true)}>
-                  {t.startLease}
-                </Button>
-              </div>
-            ) : null}
-            {starting ? <StartSheet path={path} lease={l} onClose={() => setStarting(false)} /> : null}
+            {l.status === "draft" && canManage ? <DraftLease path={path} lease={l} /> : null}
+            {l.status === "active" ? <LeasePeriod propertyId={propertyId} leaseId={leaseId} canClose={canManage} /> : null}
+            {/* Those who may read meters but not change the lease's services. */}
+            {l.status === "active" && !canManage ? <UnitMeters propertyId={propertyId} unitId={l.unitId} canRead={canField} /> : null}
+            {canManage && l.status !== "ended" ? <CloseLease propertyId={propertyId} path={path} lease={l} /> : null}
           </>
         )}
       </Query>
