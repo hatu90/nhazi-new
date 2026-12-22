@@ -7,7 +7,7 @@ export default function SignInPage() {
   return (
     <Page className="page-bg">
       <div className="sign-in">
-        <h1>Handly</h1>
+        <h1>Nhazi</h1>
         <h2>{t.welcome}</h2>
         <p className="muted">{t.welcomeHint}</p>
         {error ? <p className="error">{error}</p> : null}

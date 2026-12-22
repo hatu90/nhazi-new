@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+
 import type { IZaloGateway } from "@/server/shared/auth";
 import { AppError, UnauthorizedError } from "@/server/shared/errors";
 
@@ -43,7 +45,11 @@ async function graph(path: string, headers: Record<string, string>): Promise<Rec
 
 class ZaloGraphGateway implements IZaloGateway {
   async getProfile(accessToken: string) {
-    const body = await graph("/me?fields=id,name", { access_token: accessToken });
+    // Zalo asks for appsecret_proof on profile lookups: it shows the token was issued to this app. Without the secret
+    // (not configured) the request goes without it, as before.
+    const secret = process.env.ZALO_APP_SECRET;
+    const proof: Record<string, string> = secret ? { appsecret_proof: createHmac("sha256", secret).update(accessToken).digest("hex") } : {};
+    const body = await graph("/me?fields=id,name", { access_token: accessToken, ...proof });
     if (typeof body.id !== "string" || !body.id) throw rejected();
     return { id: body.id, name: typeof body.name === "string" ? body.name : null };
   }

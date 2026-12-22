@@ -1,8 +1,8 @@
 {
-  "name": "handly-miniapp",
+  "name": "Nhazi-miniapp",
   "version": "0.1.0",
   "private": true,
-  "description": "Zalo mini app for Handly. Separate from the Next.js app in the repo root; talks to its /api.",
+  "description": "Zalo mini app for Nhazi. Separate from the Next.js app in the repo root; talks to its /api.",
   "scripts": {
     "dev": "zmp start",
     "build": "zmp build",

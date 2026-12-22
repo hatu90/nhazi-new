@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Spinner, useSnackbar } from "zmp-ui";
+import { useSnackbar } from "zmp-ui";
 import { errorText, t } from "@/lib/i18n";
 import { currentPosition, type Point } from "@/lib/position";
 import { Chips, Ico } from "@/components/ui";
@@ -40,7 +40,7 @@ export function NearFilter({
           disabled={locate.isPending}
           onClick={() => (near ? onNear(null) : locate.mutate())}
         >
-          {locate.isPending ? <Spinner visible /> : <Ico name={near ? "zi-location-solid" : "zi-location"} size={20} />}
+          <Ico name={near ? "zi-location-solid" : "zi-location"} size={20} />
         </button>
         <div className="scroll-row">{children}</div>
       </div>

@@ -1,4 +1,6 @@
 # Forwards the app's Zalo Graph calls from a machine with a Vietnamese IP (Zalo rejects others with error -501).
+# One relay serves all the projects on the VPS: it forwards whatever app secret and token a request carries, so
+# adding an app means giving it the same ZALO_RELAY_URL and ZALO_RELAY_KEY. Nothing to change here.
 # Run with RELAY_KEY (the app's ZALO_RELAY_KEY) and RELAY_ADDRESS set:
 #   on a VPS:         RELAY_ADDRESS=relay.example.com   (Caddy gets the HTTPS certificate itself)
 #   behind a tunnel:  RELAY_ADDRESS=http://:8080        (the tunnel provides HTTPS)
@@ -14,6 +16,12 @@
 		request_header access_token {http.request.header.X-Zalo-Access-Token}
 		@info path /v2.0/me/info
 		request_header @info secret_key {http.request.header.X-Zalo-Secret-Key}
+		# Only for apps that send a proof (each signs with its own secret): an app that does not must not forward an empty one.
+		@proof {
+			path /v2.0/me
+			header X-Zalo-Appsecret-Proof *
+		}
+		request_header @proof appsecret_proof {http.request.header.X-Zalo-Appsecret-Proof}
 
 		reverse_proxy https://graph.zalo.me {
 			header_up Host graph.zalo.me

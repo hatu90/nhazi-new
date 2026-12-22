@@ -1,6 +1,6 @@
 # Zalo mini app
 
-Tenant and landlord client for Handly on Zalo. It is a separate project from the Next.js app in the repo root
+Tenant and landlord client for Nhazi on Zalo. It is a separate project from the Next.js app in the repo root
 (own `package.json`, React 18 + ZaUI) and uses the same backend.
 
 ```bash
@@ -28,7 +28,7 @@ app opens on Home when signed in (renewing an expired session silently) and on S
 ## Sign-in
 
 `POST /api/auth/zalo` exchanges Zalo's tokens for a 24 h session token sent as `Authorization: Bearer …`. The first
-time, the person shares their phone number; Zalo has verified it, so it signs into the Handly account with that number,
+time, the person shares their phone number; Zalo has verified it, so it signs into the Nhazi account with that number,
 or creates one. Someone created this way can later register on the website with the same number.
 
 ## Local development without Zalo
