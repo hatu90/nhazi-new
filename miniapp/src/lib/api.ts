@@ -77,6 +77,6 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   return unwrap<T>(response);
 }
 
-/** Exchanges Zalo's tokens for a session. No 401 retry: it must not loop. */
-export const loginRequest = async (accessToken: string, phoneToken?: string) =>
-  unwrap<Session>(await send("/api/auth/zalo", { method: "POST", body: { accessToken, phoneToken } }, null));
+/** Exchanges Zalo's access token for a session. No 401 retry: it must not loop. */
+export const loginRequest = async (accessToken: string) =>
+  unwrap<Session>(await send("/api/auth/zalo", { method: "POST", body: { accessToken } }, null));

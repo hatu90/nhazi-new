@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button, Header, Page } from "zmp-ui";
-import { useSend } from "@/lib/hooks";
+import { useMe, useSend } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
 import { uploadDraftImage } from "@/lib/upload";
 import { AddPhotos } from "@/components/add-photos";
+import { LinkPhone } from "@/components/link-phone";
 import { PropertyFields, RulesField, usePropertyFields } from "@/components/property-fields";
 import { Section } from "@/components/ui";
 
@@ -15,6 +16,7 @@ type Photo = { path: string; preview: string };
 /** The caller becomes the owner. Units and services are set up on the web. */
 export default function NewPropertyPage() {
   const navigate = useNavigate();
+  const me = useMe().data;
   const fields = usePropertyFields();
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -37,6 +39,18 @@ export default function NewPropertyPage() {
       headerImage: photos[0]?.path,
       images: photos.map((photo) => photo.path),
     });
+
+  // The owner is listed with their phone number, so it must be linked first.
+  if (me && !me.phoneNumber) {
+    return (
+      <Page className="page-bg">
+        <Header title={t.addProperty} />
+        <div className="section form">
+          <LinkPhone reason={t.reasonNewProperty} />
+        </div>
+      </Page>
+    );
+  }
 
   return (
     <Page className="page-bg with-bar">

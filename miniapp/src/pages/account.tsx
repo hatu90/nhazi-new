@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Avatar, Button, Header, Input, List, Page, Sheet } from "zmp-ui";
 import { useAuth } from "@/lib/auth";
-import { useGet, useMe, useSend, useUnread } from "@/lib/hooks";
+import { useGet, useLinkPhone, useMe, useSend, useUnread } from "@/lib/hooks";
 import { currentLocale, setLocale, t, type Locale } from "@/lib/i18n";
 import type { Paginated, PropertyAddress } from "@/lib/types";
 import { Badge, FormSheet, Ico, initial, Query, useScrollUnlock } from "@/components/ui";
@@ -45,6 +45,7 @@ export default function AccountPage() {
   const navigate = useNavigate();
   const me = useMe();
   const unread = useUnread();
+  const link = useLinkPhone();
   // `/api/me` carries only names and roles; the addresses come from the managed list.
   const managed = useGet<Paginated<PropertyAddress>>("/api/admin/properties?pageSize=100");
   const addresses = new Map(managed.data?.items.map((p) => [p.id, [p.street, p.ward.name, p.province.name].join(", ")]));
@@ -61,13 +62,21 @@ export default function AccountPage() {
               <Avatar size={64}>{initial(account.displayName)}</Avatar>
               <div className="grow">
                 <h2>{account.displayName}</h2>
-                <div className="muted">{account.phoneNumber}</div>
+                <div className="muted">{account.phoneNumber || t.notLinked}</div>
               </div>
               <Button size="small" variant="secondary" onClick={() => setSheet("name")}>
                 {t.editName}
               </Button>
             </div>
             {sheet === "name" ? <NameSheet current={account.displayName} onClose={close} /> : null}
+            {account.phoneNumber ? null : (
+              <>
+                <div className="group-title">{t.linkAccount}</div>
+                <List className="group">
+                  <List.Item title={t.linkAccount} subTitle={t.linkAccountHint} prefix={<Ico name="zi-user-check" size={22} />} suffix={link.isPending ? undefined : <Ico name="zi-chevron-right" />} onClick={() => !link.isPending && link.mutate()} />
+                </List>
+              </>
+            )}
           </>
         )}
       </Query>

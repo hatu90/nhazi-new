@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getAccessToken, getPhoneNumber } from "zmp-sdk/apis";
 import { useSnackbar } from "zmp-ui";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { errorText } from "@/lib/i18n";
+import { errorText, t } from "@/lib/i18n";
 import type { Me, Paginated, PropertyRole } from "@/lib/types";
 
 /** GET `path`, cached under it. */
@@ -65,4 +66,31 @@ export function useRole(propertyId: string) {
     canField: role === "owner" || role === "admin" || role === "technician",
     isTechnician: role === "technician",
   };
+}
+
+/** Local development without Zalo: the backend (with ZALO_DEV_PHONE set) accepts placeholder tokens. */
+const DEV_LOGIN = import.meta.env.DEV && import.meta.env.VITE_DEV_LOGIN === "true";
+
+/**
+ * "Liên kết tài khoản": asks Zalo for the person's phone number and adds it to the signed-in account, or merges into
+ * the account that already has it. Call it only from a button the person pressed, after saying why it is needed.
+ */
+export function useLinkPhone(onLinked?: () => void) {
+  const queryClient = useQueryClient();
+  const { openSnackbar } = useSnackbar();
+  return useMutation({
+    mutationFn: async () => {
+      const accessToken = DEV_LOGIN ? "dev" : await getAccessToken();
+      const phoneToken = DEV_LOGIN ? "dev" : (await getPhoneNumber()).token;
+      if (!accessToken || !phoneToken) throw new ApiError(0, "PHONE_NOT_VERIFIED", "No phone number");
+      await api("/api/auth/zalo/phone", { method: "POST", body: { accessToken, phoneToken } });
+    },
+    onSuccess: () => {
+      // The account may have changed: everything on screen belongs to whichever one the Zalo login is on now.
+      void queryClient.invalidateQueries();
+      openSnackbar({ text: t.linkedDone, type: "success" });
+      onLinked?.();
+    },
+    onError: (error) => openSnackbar({ text: errorText(error), type: "error" }),
+  });
 }

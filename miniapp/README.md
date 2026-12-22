@@ -27,9 +27,14 @@ app opens on Home when signed in (renewing an expired session silently) and on S
 
 ## Sign-in
 
-`POST /api/auth/zalo` exchanges Zalo's tokens for a 24 h session token sent as `Authorization: Bearer …`. The first
-time, the person shares their phone number; Zalo has verified it, so it signs into the Nhazi account with that number,
-or creates one. Someone created this way can later register on the website with the same number.
+The mini app signs in by itself at launch, with no button and no permission prompt: `getAccessToken()` goes to
+`POST /api/auth/zalo`, which reads the Zalo user id behind it and returns a 24 h session token sent as
+`Authorization: Bearer …`. A new person gets an account without a phone number (`phone_number = ''`).
+
+The phone number is optional and comes later, from a button the person presses ("Liên kết tài khoản" on the Account
+screen, or on a feature that needs it: adding a property). It calls `getPhoneNumber()` and `POST /api/auth/zalo/phone`.
+If an account with that number already exists (the website, or a landlord's placeholder) the Zalo login moves onto it
+and the phone-less account is merged in. Without a number, invitations (addressed by phone) do not reach the person.
 
 ## Local development without Zalo
 

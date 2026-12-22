@@ -4,7 +4,7 @@ import type { ISessionTokenIssuer, ITokenVerifier, IVerifiedIdentity, IZaloGatew
 import { phoneSchema } from "@/server/shared/schema";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/server/shared/errors";
 import type { IAccountRepository } from "./identity.repository";
-import type { IAccountResponse, IMeResponse, IRegisterCommand, ISessionResponse, IUpdateMeCommand, IZaloSignInPayload } from "./identity.schema";
+import type { IAccountResponse, IMeResponse, IRegisterCommand, ISessionResponse, IUpdateMeCommand, IZaloLinkPhoneCommand, IZaloSignInPayload } from "./identity.schema";
 
 /** token -> verified identity (account may not exist yet). */
 export class VerifyTokenUseCase implements IUseCase<{ token: string }, IVerifiedIdentity> {
@@ -55,34 +55,49 @@ export class RegisterUseCase implements IUseCase<IRegisterCommand, IAccountRespo
 }
 
 /**
- * Mini-app sign-in. A returning person is recognised by their Zalo id; the first time they must share their phone,
- * which Zalo has verified, so it may claim (or create) the account of that number.
+ * Mini-app sign-in, by the Zalo user id behind the access token alone: no permission prompt, no phone number. A
+ * returning person is recognised by that id; a new one gets an account without a phone number, which they may add
+ * later with `ZaloLinkPhoneUseCase`.
  */
 export class ZaloSignInUseCase implements IUseCase<IZaloSignInPayload, ISessionResponse> {
   constructor(
     private readonly zalo: IZaloGateway,
     private readonly accounts: IAccountRepository,
     private readonly sessions: ISessionTokenIssuer,
-    private readonly onRegistered?: IUseCase<{ accountId: string; phoneNumber: string }, void>,
   ) {}
 
-  async execute({ accessToken, phoneToken }: IZaloSignInPayload): Promise<ISessionResponse> {
+  async execute({ accessToken }: IZaloSignInPayload): Promise<ISessionResponse> {
     const profile = await this.zalo.getProfile(accessToken);
     const existing = await this.accounts.findAccountIdByIdentity("zalo", profile.id);
     if (existing) {
       if (!existing.active) throw new ForbiddenError("Account is not active", "ACCOUNT_INACTIVE");
       return this.sessions.issue(profile.id);
     }
-    if (!phoneToken) throw new ForbiddenError("Share your phone number to sign in", "PHONE_REQUIRED");
+    // Zalo shares the name only with permission; without it the person can rename themselves later.
+    await this.accounts.createZaloAccount({ zaloUserId: profile.id, displayName: profile.name?.trim().slice(0, 100) || "Zalo" });
+    return this.sessions.issue(profile.id);
+  }
+}
+
+/**
+ * "Link account": the signed-in person shares their Zalo-verified phone number. It is added to their account, or, if
+ * an account with that number exists, their Zalo login moves onto it (see `IAccountRepository.linkZaloPhone`). The
+ * access token must belong to the same Zalo user as the session.
+ */
+export class ZaloLinkPhoneUseCase implements IUseCase<IZaloLinkPhoneCommand, void> {
+  constructor(
+    private readonly zalo: IZaloGateway,
+    private readonly accounts: IAccountRepository,
+    private readonly onLinked?: IUseCase<{ accountId: string; phoneNumber: string }, void>,
+  ) {}
+
+  async execute({ actor, accessToken, phoneToken }: IZaloLinkPhoneCommand): Promise<void> {
+    const profile = await this.zalo.getProfile(accessToken);
     const phone = phoneSchema.safeParse(await this.zalo.getPhoneNumber(accessToken, phoneToken));
     if (!phone.success) throw new ForbiddenError("Zalo did not share a usable phone number", "PHONE_NOT_VERIFIED");
-    const { accountId } = await this.accounts.linkZaloByPhone({
-      zaloUserId: profile.id,
-      phoneNumber: phone.data,
-      displayName: profile.name?.trim().slice(0, 100) || phone.data,
-    });
-    await this.onRegistered?.execute({ accountId, phoneNumber: phone.data }).catch((err) => console.error("[notifications] backfill failed", err));
-    return this.sessions.issue(profile.id);
+    const { accountId } = await this.accounts.linkZaloPhone({ accountId: actor.accountId, zaloUserId: profile.id, phoneNumber: phone.data });
+    // invitations sent to this phone before it had an account now reach a person
+    await this.onLinked?.execute({ accountId, phoneNumber: phone.data }).catch((err) => console.error("[notifications] backfill failed", err));
   }
 }
 

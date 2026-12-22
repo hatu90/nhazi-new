@@ -12,7 +12,7 @@ export default function SignInPage() {
         <p className="muted">{t.welcomeHint}</p>
         {error ? <p className="error">{error}</p> : null}
         <Button fullWidth loading={busy} onClick={() => void signIn()}>
-          {t.signIn}
+          {t.retry}
         </Button>
       </div>
     </Page>

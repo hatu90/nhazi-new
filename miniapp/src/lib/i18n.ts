@@ -3,8 +3,14 @@ import { localizeTitle } from "@/lib/generated-title";
 /** Vietnamese by default, like the web app. */
 const vi = {
   welcome: "Quản lý nhà thuê trên Zalo",
-  welcomeHint: "Đăng nhập bằng số điện thoại Zalo để xem hợp đồng, hóa đơn và yêu cầu của bạn.",
+  welcomeHint: "Chưa kết nối được với tài khoản Zalo của bạn. Vui lòng thử lại.",
   signIn: "Đăng nhập bằng Zalo",
+  linkAccount: "Liên kết tài khoản",
+  linkAccountHint: "Liên kết số điện thoại Zalo để nhận lời mời thuê nhà và xem hợp đồng, hóa đơn của bạn.",
+  linkAccountWhy: "Cần số điện thoại Zalo của bạn để",
+  linkedDone: "Đã liên kết tài khoản.",
+  reasonNewProperty: "ghi bạn là chủ nhà và liên hệ với bạn.",
+  notLinked: "Chưa liên kết số điện thoại",
   signOut: "Đăng xuất",
   openInZalo: "Hãy mở ứng dụng trong Zalo và cho phép truy cập.",
   home: "Trang chủ",
@@ -312,7 +318,9 @@ const vi = {
   roles: { owner: "Chủ nhà", admin: "Quản trị", technician: "Kỹ thuật", viewer: "Chỉ xem" },
   errors: {
     NETWORK: "Không kết nối được máy chủ.",
-    PHONE_REQUIRED: "Cần chia sẻ số điện thoại để đăng nhập.",
+    PHONE_REQUIRED: "Cần liên kết số điện thoại Zalo.",
+    PHONE_ALREADY_LINKED: "Tài khoản này đã liên kết một số điện thoại.",
+    PHONE_NOT_VERIFIED: "Không nhận được số điện thoại.",
     ACCOUNT_INACTIVE: "Tài khoản đã bị khóa.",
     OVERPAYMENT: "Số tiền vượt quá số còn phải trả.",
     INVOICE_CANCELLED: "Hóa đơn đã hủy.",
@@ -329,8 +337,14 @@ const vi = {
 
 const en: typeof vi = {
   welcome: "Manage your rental on Zalo",
-  welcomeHint: "Sign in with your Zalo phone number to see your leases, invoices and requests.",
+  welcomeHint: "We could not connect to your Zalo account. Please try again.",
   signIn: "Sign in with Zalo",
+  linkAccount: "Link account",
+  linkAccountHint: "Link your Zalo phone number to receive rental invitations and see your leases and invoices.",
+  linkAccountWhy: "Your Zalo phone number is needed to",
+  linkedDone: "Account linked.",
+  reasonNewProperty: "list you as the owner and contact you.",
+  notLinked: "No phone number linked",
   signOut: "Sign out",
   openInZalo: "Open this app inside Zalo and allow access.",
   home: "Home",
@@ -638,7 +652,9 @@ const en: typeof vi = {
   roles: { owner: "Owner", admin: "Admin", technician: "Technician", viewer: "Viewer" },
   errors: {
     NETWORK: "Couldn't reach the server.",
-    PHONE_REQUIRED: "Share your phone number to sign in.",
+    PHONE_REQUIRED: "Link your Zalo phone number first.",
+    PHONE_ALREADY_LINKED: "This account already has a phone number.",
+    PHONE_NOT_VERIFIED: "Zalo did not share a phone number.",
     ACCOUNT_INACTIVE: "This account is disabled.",
     OVERPAYMENT: "That is more than what is still owed.",
     INVOICE_CANCELLED: "The invoice is cancelled.",

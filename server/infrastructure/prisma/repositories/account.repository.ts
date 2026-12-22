@@ -1,7 +1,8 @@
 import type { IAccountRepository } from "@/server/modules/identity/identity.repository";
 import type {
   IAccountResponse,
-  ILinkZaloCommand,
+  ICreateZaloAccountCommand,
+  ILinkZaloPhoneCommand,
   IMeResponse,
   IRegisterCommand,
   IUpdateMeCommand,
@@ -76,22 +77,79 @@ export class PrismaAccountRepository implements IAccountRepository {
     );
   }
 
-  linkZaloByPhone({ zaloUserId, phoneNumber, displayName }: ILinkZaloCommand): Promise<{ accountId: string }> {
-    const identity = { provider: "zalo", providerUserId: zaloUserId } as const;
+  createZaloAccount({ zaloUserId, displayName }: ICreateZaloAccountCommand): Promise<{ accountId: string }> {
+    return orConflict(
+      async () => {
+        // No phone number yet: "" (the unique index on phone numbers ignores it).
+        const account = await this.db.account.create({
+          data: { phoneNumber: "", displayName, authIdentities: { create: { provider: "zalo", providerUserId: zaloUserId } } },
+          select: { id: true },
+        });
+        return { accountId: account.id };
+      },
+      // Two sign-ins racing.
+      "This Zalo login is already registered",
+      "ACCOUNT_EXISTS",
+    );
+  }
+
+  linkZaloPhone({ accountId, zaloUserId, phoneNumber }: ILinkZaloPhoneCommand): Promise<{ accountId: string }> {
     return orConflict(
       () =>
         this.db.$transaction(async (tx) => {
-          const existing = await tx.account.findFirst({ where: { phoneNumber, deletedAt: null }, select: { id: true, status: true } });
-          if (existing && existing.status !== "active") throw new ForbiddenError("Account is not active", "ACCOUNT_INACTIVE");
-          if (existing) {
-            await tx.authIdentity.create({ data: { ...identity, accountId: existing.id } });
-            return { accountId: existing.id };
+          const identity = await tx.authIdentity.findUnique({
+            where: { provider_providerUserId: { provider: "zalo", providerUserId: zaloUserId } },
+            select: { accountId: true, account: { select: { phoneNumber: true, deletedAt: true } } },
+          });
+          if (!identity || identity.accountId !== accountId || identity.account.deletedAt) {
+            throw new ForbiddenError("The Zalo sign-in does not match this session", "ZALO_REJECTED");
           }
-          const account = await tx.account.create({ data: { phoneNumber, displayName, authIdentities: { create: identity } }, select: { id: true } });
-          return { accountId: account.id };
+          if (identity.account.phoneNumber) {
+            // A different number is not swapped in silently: that would detach the account from its history.
+            if (identity.account.phoneNumber === phoneNumber) return { accountId };
+            throw new ConflictError("This account already has a phone number", "PHONE_ALREADY_LINKED");
+          }
+
+          const target = await tx.account.findFirst({ where: { phoneNumber, deletedAt: null, id: { not: accountId } }, select: { id: true, status: true } });
+          if (!target) {
+            await tx.account.update({ where: { id: accountId }, data: { phoneNumber } });
+            return { accountId };
+          }
+          if (target.status !== "active") throw new ForbiddenError("Account is not active", "ACCOUNT_INACTIVE");
+          if ((await tx.authIdentity.count({ where: { accountId: target.id, provider: "zalo" } })) > 0) {
+            throw new ConflictError("That phone number belongs to an account with another Zalo login", "ACCOUNT_EXISTS");
+          }
+
+          // Moves everything of the phone-less account onto `target`, then retires it. Rows that would collide with
+          // one `target` already has are dropped from the old account first.
+          const from = { accountId };
+          const to = { accountId: target.id };
+          await tx.authIdentity.updateMany({ where: from, data: to });
+          const memberOf = (await tx.accountProperty.findMany({ where: to, select: { propertyId: true } })).map((m) => m.propertyId);
+          await tx.accountProperty.deleteMany({ where: { ...from, propertyId: { in: memberOf } } });
+          await tx.accountProperty.updateMany({ where: from, data: to });
+          await tx.accountSubscription.updateMany({ where: from, data: to });
+          await tx.accountLease.updateMany({ where: from, data: to });
+          await tx.pushToken.updateMany({ where: from, data: to });
+          const seen = (await tx.notification.findMany({ where: { receiverId: target.id, dedupeKey: { not: null } }, select: { dedupeKey: true } })).map((n) => n.dedupeKey as string);
+          await tx.notification.deleteMany({ where: { receiverId: accountId, dedupeKey: { in: seen } } });
+          await tx.notification.updateMany({ where: { receiverId: accountId }, data: { receiverId: target.id } });
+          await tx.notification.updateMany({ where: { actorId: accountId }, data: { actorId: target.id } });
+          await tx.agreementTemplate.updateMany({ where: { createdBy: accountId }, data: { createdBy: target.id } });
+          await tx.reading.updateMany({ where: { readBy: accountId }, data: { readBy: target.id } });
+          await tx.invoice.updateMany({ where: { createdBy: accountId }, data: { createdBy: target.id } });
+          await tx.payment.updateMany({ where: { createdBy: accountId }, data: { createdBy: target.id } });
+          await tx.refund.updateMany({ where: { createdBy: accountId }, data: { createdBy: target.id } });
+          await tx.request.updateMany({ where: { requestedBy: accountId }, data: { requestedBy: target.id } });
+          await tx.request.updateMany({ where: { assignedTo: accountId }, data: { assignedTo: target.id } });
+          await tx.requestComment.updateMany({ where: { authorId: accountId }, data: { authorId: target.id } });
+          await tx.invitation.updateMany({ where: { invitedBy: accountId }, data: { invitedBy: target.id } });
+          await tx.invitation.updateMany({ where: { respondedBy: accountId }, data: { respondedBy: target.id } });
+          await tx.feedback.updateMany({ where: { answeredById: accountId }, data: { answeredById: target.id } });
+          await tx.account.update({ where: { id: accountId }, data: { deletedAt: new Date() } });
+          return { accountId: target.id };
         }),
-      // Two sign-ins racing, or a Zalo id that belongs to a deleted account.
-      "This Zalo login is already linked",
+      "This phone number or Zalo login is already linked",
       "ACCOUNT_EXISTS",
     );
   }

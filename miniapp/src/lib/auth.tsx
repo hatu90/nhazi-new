@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { authorize, getAccessToken, getPhoneNumber } from "zmp-sdk/apis";
-import { ApiError, clearSession, hasStoredSession, loginRequest, onSessionExpired, readSession, saveSession, type Session } from "@/lib/api";
+import { getAccessToken } from "zmp-sdk/apis";
+import { ApiError, clearSession, loginRequest, onSessionExpired, readSession, saveSession, type Session } from "@/lib/api";
 import { errorText, t } from "@/lib/i18n";
 
 type AuthValue = {
@@ -9,7 +9,7 @@ type AuthValue = {
   /** At launch: an expired session is being renewed, so it is not yet known whether the person is signed in. */
   restoring: boolean;
   busy: boolean;
-  /** Asks for Zalo permissions if needed and signs in. */
+  /** Signs in again, e.g. after a failed attempt at launch. */
   signIn: () => Promise<void>;
   signOut: () => void;
   error: string | null;
@@ -20,27 +20,20 @@ const DEV_LOGIN = import.meta.env.DEV && import.meta.env.VITE_DEV_LOGIN === "tru
 
 const AuthContext = createContext<AuthValue | null>(null);
 
-async function zaloSignIn(interactive: boolean): Promise<Session> {
-  if (DEV_LOGIN) return loginRequest("dev", "dev");
-  if (interactive) await authorize({ scopes: ["scope.userInfo", "scope.userPhonenumber"] });
+/** Zalo's access token alone identifies the person: no permission prompt and no button to press. */
+async function zaloSignIn(): Promise<Session> {
+  if (DEV_LOGIN) return loginRequest("dev");
   const accessToken = await getAccessToken();
-  // Zalo gives no token outside Zalo (a plain browser tab) or before the person has granted access.
+  // Zalo gives no token outside Zalo (a plain browser tab).
   if (!accessToken) throw new Error(t.openInZalo);
-  try {
-    // Returning users need only the access token.
-    return await loginRequest(accessToken);
-  } catch (error) {
-    if (!interactive || !(error instanceof ApiError) || error.code !== "PHONE_REQUIRED") throw error;
-    const { token } = await getPhoneNumber();
-    if (!token) throw error;
-    return loginRequest(accessToken, token);
-  }
+  return loginRequest(accessToken);
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [signedIn, setSignedIn] = useState(() => readSession() !== null);
-  const [restoring, setRestoring] = useState(() => readSession() === null && hasStoredSession());
+  // Signs in by itself at launch whenever there is no valid session.
+  const [restoring, setRestoring] = useState(() => readSession() === null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef<Promise<Session | null> | null>(null);
@@ -53,11 +46,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const login = useCallback(
-    (interactive: boolean): Promise<Session | null> => {
+    (): Promise<Session | null> => {
       inFlight.current ??= (async () => {
         setBusy(true);
         try {
-          const session = await zaloSignIn(interactive);
+          const session = await zaloSignIn();
           saveSession(session);
           setSignedIn(true);
           setError(null);
@@ -66,8 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Offline says nothing about the account: keep the stored session so the next launch tries again.
           if (cause instanceof ApiError && cause.status === 0) setSignedIn(false);
           else signOut();
-          // Someone who did not ask to sign in should not be greeted by a sign-in error.
-          setError(interactive ? errorText(cause) : null);
+          setError(errorText(cause));
           return null;
         } finally {
           setBusy(false);
@@ -80,15 +72,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    onSessionExpired(() => login(false));
+    onSessionExpired(login);
   }, [login]);
 
   useEffect(() => {
-    if (restoring) void login(false).finally(() => setRestoring(false));
+    if (restoring) void login().finally(() => setRestoring(false));
   }, [restoring, login]);
 
   const value = useMemo<AuthValue>(
-    () => ({ signedIn, restoring, busy, error, signOut, signIn: async () => void (await login(true)) }),
+    () => ({ signedIn, restoring, busy, error, signOut, signIn: async () => void (await login()) }),
     [signedIn, restoring, busy, error, signOut, login],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -5,6 +5,7 @@ import {
   RegisterUseCase,
   UpdateMeUseCase,
   VerifyTokenUseCase,
+  ZaloLinkPhoneUseCase,
   ZaloSignInUseCase,
 } from "./modules/identity/identity.usecases";
 import { ListMyBillingPeriodsUseCase, GetMyBillingUseCase, CloseMyPeriodUseCase, GetMyInvoiceUseCase, GetMyLeaseUseCase, ListMyAgreementTemplatesUseCase, AddMyAgreementUseCase, RemoveMyAgreementUseCase, SetMyAgreementValuesUseCase, ListMyLeaseInvoicesUseCase, ListMyLeasesUseCase } from "./modules/lease/lease.usecases";
@@ -123,7 +124,8 @@ function build() {
     verifyToken: new VerifyTokenUseCase(verifier),
     authenticate: new AuthenticateUseCase(verifier, accounts),
     register: new RegisterUseCase(accounts, new BackfillInvitationNotificationsUseCase(notifications, notifier)),
-    zaloSignIn: new ZaloSignInUseCase(createZaloGateway(), accounts, new SessionTokenIssuer(), new BackfillInvitationNotificationsUseCase(notifications, notifier)),
+    zaloSignIn: new ZaloSignInUseCase(createZaloGateway(), accounts, new SessionTokenIssuer()),
+    zaloLinkPhone: new ZaloLinkPhoneUseCase(createZaloGateway(), accounts, new BackfillInvitationNotificationsUseCase(notifications, notifier)),
     getMe: new GetMeUseCase(accounts),
     updateMe: new UpdateMeUseCase(accounts),
     // property: public

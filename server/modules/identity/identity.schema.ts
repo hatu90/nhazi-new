@@ -21,14 +21,28 @@ export const toRegisterCommand = (payload: IRegisterPayload, identity: IVerified
 // ── POST /api/auth/zalo ─────────────────────────────────────────────────────────
 export const zaloSignInPayloadSchema = z.object({
   accessToken: z.string().min(1).max(4096),
-  /** Only needed on a person's first sign-in. */
-  phoneToken: z.string().min(1).max(4096).optional(),
 });
 export type IZaloSignInPayload = z.infer<typeof zaloSignInPayloadSchema>;
-export interface ILinkZaloCommand {
+export interface ICreateZaloAccountCommand {
+  zaloUserId: string;
+  displayName: string;
+}
+
+// ── POST /api/auth/zalo/phone ───────────────────────────────────────────────────
+export const zaloLinkPhonePayloadSchema = z.object({
+  accessToken: z.string().min(1).max(4096),
+  /** The one-time token of the mini app's `getPhoneNumber()`. */
+  phoneToken: z.string().min(1).max(4096),
+});
+export type IZaloLinkPhonePayload = z.infer<typeof zaloLinkPhonePayloadSchema>;
+export interface IZaloLinkPhoneCommand extends IZaloLinkPhonePayload {
+  actor: IActor;
+}
+export const toZaloLinkPhoneCommand = (payload: IZaloLinkPhonePayload, actor: IActor): IZaloLinkPhoneCommand => ({ ...payload, actor });
+export interface ILinkZaloPhoneCommand {
+  accountId: string;
   zaloUserId: string;
   phoneNumber: string;
-  displayName: string;
 }
 export interface ISessionResponse {
   token: string;
