@@ -150,6 +150,8 @@
 
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
 .fields .field { justify-content: flex-start; }
+.fields[data-removable="true"] { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+.tier-remove { align-self: start; justify-self: start; margin-top: 28px; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--c-line); border-radius: 50%; background: var(--c-card); color: var(--c-text); }
 
 .textarea { height: auto; padding: 10px 12px; font-family: inherit; }
 
@@ -268,3 +270,7 @@ button.list-row > .zaui-icon { flex: none; color: var(--c-muted); }
 }
 
 .zaui-btn { font-weight: 700; }
+.photo-placeholder { aspect-ratio: 1; border-radius: 8px; background: #dfe3e8; animation: pulse 1.2s ease-in-out infinite alternate; }
+.photos button { display: grid; }
+.photos button > * { grid-area: 1 / 1; }
+.photos img[data-loaded="false"] { opacity: 0; }

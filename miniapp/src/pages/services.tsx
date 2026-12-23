@@ -30,7 +30,7 @@ function TierFields({ drafts, onChange, canTier }: { drafts: Draft[]; onChange: 
   return (
     <>
       {drafts.map((draft, index) => (
-        <div key={index} className="fields">
+        <div key={index} className="fields" data-removable={drafts.length > 1 && index === drafts.length - 2}>
           {index < drafts.length - 1 ? (
             <Field label={t.tierUpTo}>
               <NumberInput value={draft.upTo} onChange={(upTo) => edit(index, { upTo: upTo.slice(0, 9) })} />
@@ -39,6 +39,11 @@ function TierFields({ drafts, onChange, canTier }: { drafts: Draft[]; onChange: 
           <Field label={drafts.length > 1 && index === drafts.length - 1 ? t.tierAbove : t.price} hint={draft.rate ? formatMoney(Number(draft.rate)) : undefined}>
             <NumberInput value={draft.rate} onChange={(rate) => edit(index, { rate: rate.slice(0, 14) })} />
           </Field>
+          {drafts.length > 1 && index === drafts.length - 2 ? (
+            <button type="button" className="tier-remove" aria-label={t.removeTier} onClick={() => onChange(drafts.filter((_, i) => i !== index))}>
+              <Ico name="zi-close" size={18} />
+            </button>
+          ) : null}
         </div>
       ))}
       {canTier ? (
@@ -46,11 +51,6 @@ function TierFields({ drafts, onChange, canTier }: { drafts: Draft[]; onChange: 
           <Button size="small" variant="secondary" disabled={drafts.length >= 20} onClick={() => onChange([...drafts, { upTo: "", rate: "" }])}>
             {t.addTier}
           </Button>
-          {drafts.length > 1 ? (
-            <Button size="small" variant="tertiary" onClick={() => onChange(drafts.slice(0, -1))}>
-              {t.removeTier}
-            </Button>
-          ) : null}
         </div>
       ) : null}
     </>

@@ -17,6 +17,20 @@ type Gallery = { images: string[]; headerImage: string | null };
 /** The cover is picked apart from the order; without a valid pick it is the first photo, as on the web. */
 const coverOf = ({ images, headerImage }: Gallery): string | null => (headerImage && images.includes(headerImage) ? headerImage : (images[0] ?? null));
 
+/** The square grey tile shown where a photo is still on its way. */
+const PhotoPlaceholder = () => <div className="photo-placeholder" aria-hidden />;
+
+/** The photo's tile stays a pulsing placeholder until the image has loaded. */
+function Thumb({ src }: { src: string }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <>
+      {loaded ? null : <PhotoPlaceholder />}
+      <img src={src} alt="" loading="lazy" data-loaded={loaded} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
+    </>
+  );
+}
+
 /** A property's photos. Everyone on the property sees them; owners and admins change them. */
 export default function PhotosPage() {
   const { propertyId = "" } = useParams();
@@ -42,7 +56,18 @@ export default function PhotosPage() {
   return (
     <Page className="page-bg">
       <Header title={t.photos} />
-      <Query query={property}>
+      {property.data === undefined && !property.error ? (
+        <Section>
+          <div className="card card-body">
+            <div className="photos">
+              {Array.from({ length: 6 }, (_, n) => (
+                <PhotoPlaceholder key={n} />
+              ))}
+            </div>
+          </div>
+        </Section>
+      ) : (
+        <Query query={property}>
         {(p) => {
           const cover = coverOf(p);
           const index = selected ? p.images.indexOf(selected) : -1;
@@ -64,10 +89,11 @@ export default function PhotosPage() {
                     <div className="photos">
                       {p.images.map((path, i) => (
                         <button key={path} type="button" aria-label={`${t.photo} ${i + 1}`} disabled={!canManage || busy} onClick={() => setSelected(path)}>
-                          <img src={p.imageUrls[i]} alt="" loading="lazy" />
+                          <Thumb src={p.imageUrls[i]} />
                           {path === cover ? <Badge tone="info">{t.cover}</Badge> : null}
                         </button>
                       ))}
+                      {uploading ? <PhotoPlaceholder /> : null}
                     </div>
                   ) : (
                     <Empty icon="zi-photo" text={t.noPhotos} />
@@ -113,7 +139,8 @@ export default function PhotosPage() {
             </>
           );
         }}
-      </Query>
+        </Query>
+      )}
     </Page>
   );
 }

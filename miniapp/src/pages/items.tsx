@@ -5,24 +5,17 @@ import { useRole, useSend } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
 import type { InventoryItem } from "@/lib/types";
 import { PagedList } from "@/components/paged-list";
-import { Confirm, Field, FormSheet, Ico, wrapped } from "@/components/ui";
+import { Confirm, FormSheet, Ico, wrapped } from "@/components/ui";
 
-/** The server takes at most this many at once. */
-const BULK_MAX = 200;
-
-/** One item per line, so a whole room's contents can be typed in one go. */
+/** Adds one item; the server's bulk endpoint takes a list, so it gets a list of one. */
 function AddSheet({ path, onClose }: { path: string; onClose: () => void }) {
-  const [text, setText] = useState("");
+  const [name, setName] = useState("");
   const save = useSend<object>("POST", `${path}/bulk`, { done: t.saved, onSuccess: onClose });
-  // A name typed twice is one item.
-  const names = [...new Map(text.split("\n").map((line) => line.trim().slice(0, 100)).filter(Boolean).map((name) => [name.toLowerCase(), name])).values()];
   return (
     <FormSheet title={t.addItems} onClose={onClose}>
-      <Field label={t.oneItemPerLine}>
-        <textarea className="input textarea" rows={6} placeholder={t.itemExamples} value={text} onChange={(event) => setText(event.target.value)} />
-      </Field>
-      <Button fullWidth loading={save.isPending} disabled={!names.length || names.length > BULK_MAX} onClick={() => save.mutate({ items: names.map((name) => ({ name })) })}>
-        {`${t.addItems} (${names.length})`}
+      <Input label={t.itemName} value={name} maxLength={100} onChange={(event) => setName(event.target.value)} />
+      <Button fullWidth loading={save.isPending} disabled={!name.trim()} onClick={() => save.mutate({ items: [{ name: name.trim() }] })}>
+        {t.save}
       </Button>
     </FormSheet>
   );

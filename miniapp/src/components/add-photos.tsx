@@ -1,5 +1,5 @@
 import { openMediaPicker } from "zmp-sdk/apis";
-import { useSnackbar } from "zmp-ui";
+import { Button, useSnackbar } from "zmp-ui";
 import { errorText } from "@/lib/i18n";
 
 type Props = {
@@ -36,8 +36,8 @@ export function AddPhotos({ label, room, busy, onBusy, onPhoto }: Props) {
   };
 
   return (
-    <button type="button" className="chip" disabled={busy || room <= 0} onClick={() => void pick()}>
-      {busy ? "…" : label}
-    </button>
+    <Button size="small" variant="secondary" loading={busy} disabled={room <= 0} onClick={() => void pick()}>
+      {label}
+    </Button>
   );
 }

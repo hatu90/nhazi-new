@@ -48,7 +48,7 @@ export function LeasePeriod({ propertyId, leaseId, canClose }: { propertyId: str
         ) : null}
       </Section>
     ) : null}
-    {resolving ? <ResolvePeriodSheet path={`${base}/${resolving}/resolve`} editable onClose={() => setResolving(null)} /> : null}
+    {resolving ? <ResolvePeriodSheet path={`${base}/${resolving}/resolve`} onClose={() => setResolving(null)} /> : null}
     <Query query={periods}>
       {({ items: [period] }) => (
         <Section title={t.currentPeriod} action={period && period.endDate <= todayIso() ? <Badge tone="warning">{t.periodDue}</Badge> : null}>

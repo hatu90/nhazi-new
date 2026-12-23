@@ -15,6 +15,12 @@ export interface IAccountRepository {
    * Zalo user or the other account is not active, ConflictError when the account already has a different phone.
    */
   linkZaloPhone(command: ILinkZaloPhoneCommand): Promise<{ accountId: string }>;
+  /**
+   * The person withdrew consent: drop this login. If it was the account's last one, the account is retired (name and
+   * phone cleared, notifications and push tokens deleted); rows other people's records point at stay, anonymised.
+   * Unknown logins are ignored, so a repeated event is harmless.
+   */
+  eraseIdentityData(provider: AuthProvider, providerUserId: string): Promise<void>;
   findMe(accountId: string): Promise<IMeResponse | null>;
   updateProfile(command: IUpdateMeCommand): Promise<IAccountResponse>;
 }

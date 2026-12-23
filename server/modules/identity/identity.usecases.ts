@@ -101,6 +101,14 @@ export class ZaloLinkPhoneUseCase implements IUseCase<IZaloLinkPhoneCommand, voi
   }
 }
 
+/** Zalo's `user.revoke.consent` event: the person withdrew consent, so their Zalo data is erased. */
+export class ZaloRevokeConsentUseCase implements IUseCase<{ zaloUserId: string }, void> {
+  constructor(private readonly accounts: IAccountRepository) {}
+  execute({ zaloUserId }: { zaloUserId: string }) {
+    return this.accounts.eraseIdentityData("zalo", zaloUserId);
+  }
+}
+
 export class GetMeUseCase implements IUseCase<IActor, IMeResponse> {
   constructor(private readonly accounts: IAccountRepository) {}
   async execute(actor: IActor) {

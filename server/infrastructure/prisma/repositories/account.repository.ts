@@ -154,6 +154,25 @@ export class PrismaAccountRepository implements IAccountRepository {
     );
   }
 
+  async eraseIdentityData(provider: AuthProvider, providerUserId: string): Promise<void> {
+    await this.db.$transaction(async (tx) => {
+      const identity = await tx.authIdentity.findUnique({
+        where: { provider_providerUserId: { provider, providerUserId } },
+        select: { accountId: true },
+      });
+      if (!identity) return;
+      const { accountId } = identity;
+      await tx.authIdentity.delete({ where: { provider_providerUserId: { provider, providerUserId } } });
+      if ((await tx.authIdentity.count({ where: { accountId } })) > 0) return;
+      await tx.pushToken.deleteMany({ where: { accountId } });
+      await tx.notification.deleteMany({ where: { receiverId: accountId } });
+      await tx.account.update({
+        where: { id: accountId },
+        data: { displayName: "Deleted user", phoneNumber: "", status: "inactive", deletedAt: new Date() },
+      });
+    });
+  }
+
   async findMe(accountId: string): Promise<IMeResponse | null> {
     const row = await this.db.account.findFirst({
       where: { id: accountId, deletedAt: null },

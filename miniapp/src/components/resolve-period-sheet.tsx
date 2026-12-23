@@ -1,38 +1,33 @@
 import { useState } from "react";
 import { planResolve } from "@billing/close";
 import { Button } from "zmp-ui";
-import { formatDate, formatMoney, todayIso } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { useGet, useSend } from "@/lib/hooks";
 import { errorText, invoiceTitle, t } from "@/lib/i18n";
 import type { ResolveForm } from "@/lib/types";
-import { DateInput, Field, FormSheet, NumberInput, Query } from "@/components/ui";
+import { Field, FormSheet, NumberInput, Query } from "@/components/ui";
 
 /**
  * Finish an ended period: the missing meter readings, then the invoice, then confirm.
- * `path` = the resolve endpoint. `editable`: the landlord may change the due date and the amounts.
+ * `path` = the resolve endpoint. The invoice is shown as it will be issued, as when closing a period.
  */
-export function ResolvePeriodSheet({ path, editable, onClose }: { path: string; editable?: boolean; onClose: () => void }) {
+export function ResolvePeriodSheet({ path, onClose }: { path: string; onClose: () => void }) {
   const info = useGet<ResolveForm>(path);
   return (
     <FormSheet title={t.resolveTitle} onClose={onClose}>
-      <Query query={info}>{(data) => <ResolveFields path={path} info={data} editable={editable} onClose={onClose} />}</Query>
+      <Query query={info}>{(data) => <ResolveFields path={path} info={data} onClose={onClose} />}</Query>
     </FormSheet>
   );
 }
 
-function ResolveFields({ path, info, editable, onClose }: { path: string; info: ResolveForm; editable?: boolean; onClose: () => void }) {
+function ResolveFields({ path, info, onClose }: { path: string; info: ResolveForm; onClose: () => void }) {
   const [values, setValues] = useState<Record<string, string>>({});
-  const [amounts, setAmounts] = useState<Record<number, string>>({});
-  const [dueDate, setDueDate] = useState(todayIso);
   const save = useSend<object>("POST", path, { done: t.periodClosed, onSuccess: onClose });
 
   const wanted = info.meters.filter((m) => m.closingValue === null);
   const complete = wanted.every((m) => values[m.meterId] && Number(values[m.meterId]) >= (m.openingValue ?? 0));
   const readings = wanted.map((m) => ({ meterId: m.meterId, value: Number(values[m.meterId]) }));
   const invoice = complete ? planResolve(info, Object.fromEntries(readings.map((r) => [r.meterId, r.value]))) : null;
-  const items = invoice?.lines ?? [];
-  const total = items.reduce((sum, item, i) => sum + (amounts[i] ? Number(amounts[i]) : item.amount), 0);
-  const overrides = Object.fromEntries(items.flatMap((item, i) => (item.key && amounts[i] ? [[item.key, Number(amounts[i])]] : [])));
 
   return (
     <>
@@ -61,36 +56,25 @@ function ResolveFields({ path, info, editable, onClose }: { path: string; info: 
           <div className="muted">{t.enterReadings}</div>
         ) : invoice.error ? (
           <div className="error">{errorText(invoice.error)}</div>
-        ) : !items.length ? (
+        ) : !invoice.lines.length ? (
           <div className="muted">{t.nothingToInvoice}</div>
         ) : (
           <>
-            {items.map((item, i) =>
-              editable ? (
-                <Field key={i} label={invoiceTitle(item.title)} hint={`${t.suggestedAmount}: ${formatMoney(item.amount)}`}>
-                  <NumberInput value={amounts[i] ?? ""} onChange={(v) => setAmounts((all) => ({ ...all, [i]: v }))} />
-                </Field>
-              ) : (
-                <div key={i} className="row-between">
-                  <span>{invoiceTitle(item.title)}</span>
-                  <span>{formatMoney(item.amount)}</span>
-                </div>
-              ),
-            )}
+            {invoice.lines.map((item, i) => (
+              <div key={i} className="row-between">
+                <span>{invoiceTitle(item.title)}</span>
+                <span>{formatMoney(item.amount)}</span>
+              </div>
+            ))}
             <div className="row-between total">
               <span>{t.total}</span>
-              <span>{formatMoney(total)}</span>
+              <span>{formatMoney(invoice.total)}</span>
             </div>
           </>
         )}
       </div>
-      {editable ? (
-        <Field label={t.invoiceDue}>
-          <DateInput value={dueDate} onChange={setDueDate} />
-        </Field>
-      ) : null}
 
-      <Button fullWidth loading={save.isPending} disabled={!invoice || !!invoice.error || (editable && !dueDate)} onClick={() => save.mutate({ readings, ...(editable ? { dueDate, overrides } : {}) })}>
+      <Button fullWidth loading={save.isPending} disabled={!invoice || !!invoice.error} onClick={() => save.mutate({ readings })}>
         {t.resolveSubmit}
       </Button>
     </>
